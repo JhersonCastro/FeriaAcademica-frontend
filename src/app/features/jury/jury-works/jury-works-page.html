@@ -1,0 +1,242 @@
+<nav class="breadcrumb" aria-label="Ruta">
+  <span>{{ eventName() }}</span>
+  <span aria-hidden="true">/</span>
+  <span aria-current="page">Calificar trabajos</span>
+</nav>
+
+<header class="page-header">
+  <div class="page-header__text">
+    <h1 class="title-1">Calificar trabajos</h1>
+    <p class="text-muted">{{ user()?.fullName }} · Trabajos aprobados por los profesores</p>
+  </div>
+</header>
+
+@switch (state()) {
+  @case ('loading') {
+    <p class="text-muted" role="status">Cargando los trabajos…</p>
+  }
+  @case ('error') {
+    <div class="alert alert--danger" role="alert">
+      <div class="alert__body">
+        <p class="alert__title">No pudimos cargar los trabajos</p>
+        <p>{{ errorMessage() }}</p>
+      </div>
+    </div>
+    <div class="actions">
+      <a class="btn btn--secondary" routerLink="/">Volver al inicio</a>
+    </div>
+  }
+  @case ('ready') {
+    @if (data(); as jury) {
+      <div class="alert alert--info" role="status">
+        <div class="alert__body">
+          @switch (phase()) {
+            @case ('open') {
+              <p class="alert__title">Evaluación abierta</p>
+              @if (jury.evaluationEnd; as end) {
+                <p>
+                  Puedes calificar y cambiar tu nota hasta el
+                  {{ end | date: "d 'de' MMMM 'de' y, h:mm a" : '-0500' }} (hora de Colombia).
+                </p>
+              } @else {
+                <p>Puedes calificar y cambiar tu nota.</p>
+              }
+            }
+            @case ('before') {
+              <p class="alert__title">La evaluación aún no está abierta</p>
+              <p>
+                Podrás calificar desde el
+                {{ jury.evaluationStart! | date: "d 'de' MMMM 'de' y, h:mm a" : '-0500' }} hasta el
+                {{ jury.evaluationEnd! | date: "d 'de' MMMM 'de' y, h:mm a" : '-0500' }} (hora de
+                Colombia). Mientras tanto puedes revisar los trabajos.
+              </p>
+            }
+            @case ('after') {
+              <p class="alert__title">La evaluación terminó</p>
+              <p>
+                Terminó el {{ jury.evaluationEnd! | date: "d 'de' MMMM 'de' y, h:mm a" : '-0500' }}
+                (hora de Colombia). Las notas quedan como estaban.
+              </p>
+            }
+            @case ('closed') {
+              <p class="alert__title">La evaluación ya no está abierta</p>
+              <p>
+                Ahora no se pueden dar ni cambiar notas: la feria se cerró antes de que terminara la
+                etapa de evaluación, o todavía no está publicada. Puedes revisar los trabajos.
+              </p>
+            }
+            @default {
+              <p class="alert__title">La evaluación aún no está abierta</p>
+              <p>
+                Esta feria no tiene fechas de evaluación: se abre cuando la feria se cierre.
+                Mientras tanto puedes revisar los trabajos.
+              </p>
+            }
+          }
+        </div>
+      </div>
+
+      <section class="card" aria-labelledby="jury-works-title">
+        <h2 class="title-2" id="jury-works-title">Trabajos aprobados · {{ cards().length }}</h2>
+
+        @if (cards().length) {
+          <ul class="works">
+            @for (card of cards(); track card.work.workId) {
+              @let work = card.work;
+              <li class="work">
+                <div class="work__info">
+                  <h3 class="work__title">{{ work.title }}</h3>
+                  <p class="work__author">
+                    Autor: {{ work.authorName }}{{ work.isOwnWork ? ' (tú)' : '' }}
+                  </p>
+                  @if (work.summary) {
+                    <p class="work__summary">{{ work.summary }}</p>
+                  }
+
+                  @if (card.artifacts.length) {
+                    <ul class="artifacts" [attr.aria-label]="'Adjuntos de ' + work.title">
+                      @for (artifact of card.artifacts; track artifact.id) {
+                        <li class="artifact">
+                          <span class="chip chip--neutral"
+                            >{{ artifactLabels[artifact.type] }} · v{{ artifact.version }}</span
+                          >
+                          @if (artifact.isFinal) {
+                            <span class="chip chip--success">Versión final</span>
+                          }
+                          <span class="artifact__name">
+                            {{ artifactName(artifact) ?? 'Nombre no disponible' }}
+                            @if (artifact.sizeBytes) {
+                              · {{ fileSizeLabel(artifact.sizeBytes) }}
+                            }
+                          </span>
+                          @if (artifactHref(artifact); as url) {
+                            <a
+                              class="btn btn--secondary btn--sm"
+                              [href]="url"
+                              target="_blank"
+                              rel="noopener"
+                              [attr.aria-label]="
+                                (artifact.fileUrl ? 'Descargar ' : 'Abrir enlace de ') +
+                                artifactLabels[artifact.type].toLowerCase() +
+                                ' de ' +
+                                work.title
+                              "
+                            >
+                              {{ artifact.fileUrl ? 'Descargar' : 'Abrir' }}
+                            </a>
+                          }
+                        </li>
+                      }
+                    </ul>
+                  } @else {
+                    <p class="text-small text-muted">El trabajo no tiene adjuntos.</p>
+                  }
+                </div>
+
+                <div class="work__score">
+                  <div class="score-head">
+                    <h4 class="score-title" [id]="'score-' + work.workId">Tu calificación</h4>
+                    @if (!card.reason) {
+                      @switch (card.status) {
+                        @case ('saved') {
+                          <span
+                            class="chip"
+                            [class.chip--success]="jury.canScore"
+                            [class.chip--neutral]="!jury.canScore"
+                            >Guardada · {{ work.myScore }} / {{ maxScore }}</span
+                          >
+                        }
+                        @case ('unsaved') {
+                          <span class="chip chip--info">Sin guardar</span>
+                        }
+                        @default {
+                          <span class="chip chip--neutral">Sin calificar</span>
+                        }
+                      }
+                    }
+                  </div>
+
+                  @if (card.reason; as reason) {
+                    <p>
+                      {{
+                        reason === 'own'
+                          ? 'No puedes calificar tu propio trabajo.'
+                          : 'No puedes calificar un trabajo que revisaste.'
+                      }}
+                    </p>
+                    <span class="chip chip--neutral">{{
+                      reason === 'own' ? 'Tu trabajo' : 'Lo revisaste'
+                    }}</span>
+                  } @else {
+                    <div
+                      class="scale"
+                      role="radiogroup"
+                      [attr.aria-labelledby]="'score-' + work.workId"
+                    >
+                      @for (value of scores; track value) {
+                        <label class="scale__option">
+                          <input
+                            type="radio"
+                            [name]="'score-' + work.workId"
+                            [value]="value"
+                            [checked]="card.picked === value"
+                            [disabled]="!jury.canScore || savingId() === work.workId"
+                            (change)="pick(card, value)"
+                          />
+                          <span>{{ value }}</span>
+                        </label>
+                      }
+                    </div>
+
+                    @if (!jury.canScore) {
+                      <p class="work__hint">
+                        @if (phase() === 'after') {
+                          La evaluación terminó.
+                        } @else if (phase() === 'closed') {
+                          La evaluación ya no está abierta.
+                        } @else {
+                          Disponible cuando abra la evaluación.
+                        }
+                      </p>
+                    } @else if (card.dirty) {
+                      <div class="actions">
+                        <button
+                          class="btn btn--primary"
+                          type="button"
+                          [disabled]="savingId() !== null"
+                          (click)="save(card)"
+                        >
+                          {{ savingId() === work.workId ? 'Guardando…' : 'Guardar calificación' }}
+                        </button>
+                      </div>
+                    } @else if (card.status === 'saved') {
+                      <p class="work__hint">
+                        Puedes cambiarla mientras la evaluación siga abierta.
+                      </p>
+                    } @else {
+                      <p class="work__hint">Elige una nota de 1 a {{ maxScore }}.</p>
+                    }
+
+                    @if (workErrors()[work.workId]; as message) {
+                      <div class="alert alert--danger alert--compact" role="alert">
+                        <p>{{ message }}</p>
+                      </div>
+                    }
+                    @if (savedId() === work.workId) {
+                      <p class="visually-hidden" role="status">Calificación guardada.</p>
+                    }
+                  }
+                </div>
+              </li>
+            }
+          </ul>
+        } @else {
+          <div class="state">
+            <span class="diamond" aria-hidden="true"></span>
+            <p>Todavía no hay trabajos aprobados en esta feria.</p>
+          </div>
+        }
+      </section>
+    }
+  }
+}

@@ -3,7 +3,6 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, filter, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
-  ARTIFACT_TYPE_CODES,
   AddLinkArtifactRequest,
   AddedArtifact,
   ArtifactTypeName,
@@ -33,7 +32,8 @@ export class WorksService {
   /** Adds a new version of an artifact as a link. Only while the work is a draft. */
   addLink(workId: string, request: AddLinkArtifactRequest): Observable<AddedArtifact> {
     return this.http.post<AddedArtifact>(`${this.workUrl(workId)}/artifacts`, {
-      type: ARTIFACT_TYPE_CODES[request.type],
+      // By name, like the file upload: the backend takes a name or a number and rejects an unknown one.
+      type: request.type,
       linkUrl: request.linkUrl,
     });
   }

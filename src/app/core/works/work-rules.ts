@@ -28,6 +28,21 @@ export const WORK_STATUS_CHIPS: Record<WorkStatus, string> = {
   Cancelled: 'chip--neutral',
 };
 
+/**
+ * Where a submitted work stands in its reviewer's queue (1 is next to be reviewed), or `null` when
+ * the backend sent none or the work is not waiting any more: once the reviewer opens it, the
+ * position stops being meaningful.
+ */
+export function queuePositionOf(work: {
+  status: WorkStatus;
+  queuePosition?: number | null;
+}): number | null {
+  const position = work.queuePosition;
+  return work.status === 'Submitted' && typeof position === 'number' && position >= 1
+    ? position
+    : null;
+}
+
 export const REVIEW_RESULT_LABELS: Record<ReviewResult, string> = {
   Admitted: 'Aprobado',
   SentBack: 'Devuelto para corregir',

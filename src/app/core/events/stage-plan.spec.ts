@@ -7,6 +7,8 @@ import {
   draftRange,
   emptyDraft,
   formatDuration,
+  formatLongDay,
+  formatLongStageDate,
   formatStageDate,
   formatStageDateNumeric,
   isRequiredStage,
@@ -71,6 +73,18 @@ describe('stage timeline (HU-006)', () => {
     expect(formatStageDate(bogota('2026-11-20', '23:59'), false)).toBe('20 nov · 11:59 p. m.');
     expect(formatStageDate(bogota('2026-12-10', '12:00'))).toBe('10 dic 2026 · 12:00 p. m.');
     expect(formatStageDateNumeric(bogota('2026-11-20', '23:59'))).toBe('20/11/2026 · 11:59 p. m.');
+  });
+
+  it('writes long dates in Colombia time, whatever the browser zone', () => {
+    expect(formatLongDay(bogota('2026-12-21', '08:00'))).toBe('21 de diciembre de 2026');
+    // 23:30 in Colombia is already the next day in UTC, but the day stays the Colombian one.
+    expect(formatLongDay(bogota('2026-12-31', '23:30'))).toBe('31 de diciembre de 2026');
+    expect(formatLongStageDate(bogota('2026-12-12', '10:16'))).toBe(
+      '12 de diciembre de 2026, 10:16 a. m.',
+    );
+    expect(formatLongStageDate(bogota('2026-12-09', '00:05'))).toBe(
+      '9 de diciembre de 2026, 12:05 a. m.',
+    );
   });
 
   it('writes the duration of a stage', () => {

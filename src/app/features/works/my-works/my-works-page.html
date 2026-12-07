@@ -35,6 +35,7 @@
           <tr>
             <th scope="col">Trabajo</th>
             <th scope="col">Estado</th>
+            <th scope="col">Posición en la cola</th>
             <th scope="col">Última revisión</th>
             <th scope="col">Fecha límite</th>
           </tr>
@@ -50,6 +51,16 @@
                 <span class="chip" [class]="statusChips[work.status]">
                   {{ statusLabels[work.status] }}
                 </span>
+              </td>
+              <td data-label="Posición en la cola">
+                @if (queuePositionOf(work); as position) {
+                  <span class="chip chip--info">N.º {{ position }}</span
+                  >&ngsp;<span class="text-small text-muted">en la cola</span>
+                } @else if (work.status === 'InReview') {
+                  Lo revisa tu profesor
+                } @else {
+                  <span class="text-muted">—</span>
+                }
               </td>
               <td data-label="Última revisión">
                 @if (work.lastReviewResult; as result) {
@@ -69,5 +80,17 @@
         </tbody>
       </table>
     </div>
+
+    @if (anyWaiting()) {
+      <div class="alert alert--info" role="note">
+        <div class="alert__body">
+          <p class="alert__title">Tu profesor revisa por orden de envío</p>
+          <p>
+            La posición solo aparece mientras el trabajo está Enviado. Si te lo devuelve y lo
+            reenvías, vuelves al final de la cola.
+          </p>
+        </div>
+      </div>
+    }
   }
 </section>

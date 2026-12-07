@@ -23,6 +23,14 @@
         · {{ event.registered }} inscritos · Cupos libres: {{ seats(event) }}
       </p>
     </div>
+    <div class="page-header__actions">
+      <a class="btn btn--secondary" [routerLink]="['/admin/events', event.id, 'team']"
+        >Equipo de la feria</a
+      >
+      <a class="btn btn--secondary" [routerLink]="['/admin/events', event.id, 'certificate']"
+        >Plantilla del certificado</a
+      >
+    </div>
   </header>
 
   @if (notice(); as message) {

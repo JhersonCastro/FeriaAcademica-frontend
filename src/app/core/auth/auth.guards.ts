@@ -22,10 +22,18 @@ export const guestGuard: CanActivateFn = (route) => {
     : true;
 };
 
+/** Users and institutions: only the super admin. */
 export const superAdminGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
   const router = inject(Router);
   return auth.isSuperAdmin() ? true : router.createUrlTree(['/unauthorized']);
+};
+
+/** Fairs, their team and the event report: only the coordinator (global role). */
+export const coordinatorGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  return auth.isCoordinator() ? true : router.createUrlTree(['/unauthorized']);
 };
 
 /** Requires `role` in the event given by the `:eventId` route parameter. */
@@ -49,7 +57,7 @@ export function anyEventRoleGuard(role: EventRole): CanActivateFn {
   };
 }
 
-/** Evaluation questions of `:eventId` (HU-023): super admin, or a coordinator or teacher of it. */
+/** Evaluation questions of `:eventId` (HU-023): a coordinator, or a teacher of the event. */
 export const evaluationEditorGuard: CanActivateFn = (route) => {
   const auth = inject(AuthService);
   const router = inject(Router);
@@ -59,7 +67,7 @@ export const evaluationEditorGuard: CanActivateFn = (route) => {
     : router.createUrlTree(['/unauthorized']);
 };
 
-/** Check-in and turnout of `:eventId`: super admin, or a coordinator or teacher of the event. */
+/** Check-in and turnout of `:eventId`: a coordinator, or a teacher of the event. */
 export const attendanceStaffGuard: CanActivateFn = (route) => {
   const auth = inject(AuthService);
   const router = inject(Router);

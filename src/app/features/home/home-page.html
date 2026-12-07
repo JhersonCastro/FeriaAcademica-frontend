@@ -14,49 +14,6 @@
 }
 
 <div class="grid-2">
-  @if (isSuperAdmin()) {
-    <section class="card" aria-labelledby="home-all-events-title">
-      <h2 class="title-2" id="home-all-events-title">Todas las ferias</h2>
-      @if (allEvents().length) {
-        <div class="table-wrap">
-          <table class="table table--stack">
-            <thead>
-              <tr>
-                <th scope="col">Feria</th>
-                <th scope="col">Estado</th>
-                <th scope="col"><span class="visually-hidden">Acciones</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (event of allEvents(); track event.id) {
-                <tr>
-                  <td>{{ event.name }}</td>
-                  <td data-label="Estado">
-                    <span class="chip chip--neutral">{{ statusLabel(event.status) }}</span>
-                  </td>
-                  <td>
-                    <div class="actions">
-                      <a
-                        class="btn btn--secondary"
-                        [routerLink]="['/events', event.id, 'attendance', 'scan']"
-                        >Check-in</a
-                      >
-                      <a class="btn btn--text" [routerLink]="['/events', event.id, 'attendance']"
-                        >Afluencia</a
-                      >
-                    </div>
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      } @else {
-        <p class="text-muted">Todavía no hay ferias creadas.</p>
-      }
-    </section>
-  }
-
   <section class="card" aria-labelledby="home-events-title">
     <h2 class="title-2" id="home-events-title">Mis ferias</h2>
     @if (activeEvents.events().length) {
@@ -80,6 +37,9 @@
                 </td>
                 <td data-label="Roles">
                   <div class="chip-list">
+                    @if (isCoordinator()) {
+                      <span class="chip chip--info">{{ 'Coordinator' | roleLabel }}</span>
+                    }
                     @for (role of event.roles; track role) {
                       <span class="chip chip--info">{{ role | roleLabel }}</span>
                     }
@@ -123,6 +83,11 @@
           </tbody>
         </table>
       </div>
+    } @else if (isSuperAdmin()) {
+      <p class="text-muted">
+        Como súper admin administras usuarios e instituciones. Las ferias las gestiona el
+        coordinador.
+      </p>
     } @else {
       <p class="text-muted">
         Aún no tienes roles en ninguna feria. Cuando te inviten o te asignen un rol, la verás aquí.
@@ -138,9 +103,24 @@
     </div>
     @if (isSuperAdmin()) {
       <h3 class="title-3">Administración</h3>
-      <p>Crea cuentas, edítalas, actívalas o desactívalas y asigna roles por feria.</p>
+      <p>
+        Crea cuentas, edítalas, actívalas o desactívalas, nombra coordinadores y gestiona las
+        instituciones.
+      </p>
       <div class="actions">
         <a class="btn btn--primary" routerLink="/admin/users">Gestionar usuarios</a>
+        <a class="btn btn--secondary" routerLink="/admin/institutions">Instituciones</a>
+      </div>
+    }
+    @if (isCoordinator()) {
+      <h3 class="title-3">Ferias</h3>
+      <p>
+        Crea ferias, planea sus etapas, arma su equipo de profesores y jurados y consulta el
+        informe.
+      </p>
+      <div class="actions">
+        <a class="btn btn--primary" routerLink="/admin/events">Gestionar ferias</a>
+        <a class="btn btn--secondary" routerLink="/admin/report">Informe del evento</a>
       </div>
     }
   </section>

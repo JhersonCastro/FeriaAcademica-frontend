@@ -27,7 +27,7 @@ export interface WorkFigures {
   worksWithdrawn: number;
 }
 
-/** `GET /api/events/{id}/report/summary` (super admin). */
+/** `GET /api/events/{id}/report/summary` (coordinator). */
 export interface EventSummaryDto extends WorkFigures {
   eventId: string;
   eventName: string;

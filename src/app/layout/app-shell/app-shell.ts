@@ -33,6 +33,7 @@ export class AppShell {
 
   protected readonly user = this.auth.user;
   protected readonly isSuperAdmin = this.auth.isSuperAdmin;
+  protected readonly isCoordinator = this.auth.isCoordinator;
   protected readonly unreadCount = this.notifications.unreadCount;
   protected readonly incoming = this.notifications.incoming;
   protected readonly arrivedView = describeNotification;
@@ -48,12 +49,16 @@ export class AppShell {
       .join(''),
   );
 
-  /** Roles held in the active event, e.g. "Profesor + Jurado" (as in the design's top bar). */
+  /** Global roles plus the ones held in the active event, e.g. "Coordinador + Jurado" (as in the design's top bar). */
   protected readonly roleSummary = computed(() => {
     const roles = (this.activeEvents.activeEvent()?.roles ?? []).map(
       (role) => EVENT_ROLE_LABELS[role],
     );
-    return (this.isSuperAdmin() ? [roleLabel('SuperAdmin'), ...roles] : roles).join(' + ');
+    const global = [
+      ...(this.isSuperAdmin() ? [roleLabel('SuperAdmin')] : []),
+      ...(this.isCoordinator() ? [roleLabel('Coordinator')] : []),
+    ];
+    return [...global, ...roles].join(' + ');
   });
 
   protected readonly inviteLink = computed(() => {
@@ -61,6 +66,12 @@ export class AppShell {
     return event?.roles.includes('Teacher')
       ? ['/events', event.eventId, 'invitations', 'new']
       : null;
+  });
+
+  /** HU-024: where the jury of the active event scores the approved works. */
+  protected readonly juryLink = computed(() => {
+    const event = this.activeEvents.activeEvent();
+    return event?.roles.includes('Jury') ? ['/events', event.eventId, 'jury'] : null;
   });
 
   /** HU-023: the active event's evaluation questions, for its coordinators and teachers. */

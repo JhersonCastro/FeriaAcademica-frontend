@@ -86,10 +86,19 @@
               <td>Cuenta creada</td>
               <td>{{ user.createdAt | date: 'longDate' }}</td>
             </tr>
-            @if (user.isSuperAdmin) {
+            @if (user.isSuperAdmin || user.isCoordinator) {
               <tr>
                 <td>Rol global</td>
-                <td><span class="chip chip--info">{{ 'SuperAdmin' | roleLabel }}</span></td>
+                <td>
+                  <div class="chip-list">
+                    @if (user.isSuperAdmin) {
+                      <span class="chip chip--info">{{ 'SuperAdmin' | roleLabel }}</span>
+                    }
+                    @if (user.isCoordinator) {
+                      <span class="chip chip--info">{{ 'Coordinator' | roleLabel }}</span>
+                    }
+                  </div>
+                </td>
               </tr>
             }
           </tbody>

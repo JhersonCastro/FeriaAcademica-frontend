@@ -5,7 +5,7 @@ import { environment } from '../../../environments/environment';
 import { CertificateDto, CertificateKind } from '../models/certificate';
 import { EventSummaryDto, SavedEventReportDto } from '../models/report';
 
-/** HU-031 and HU-032: the event report the administrator saves, and its PDF. Super admin only. */
+/** HU-031 and HU-032: the event report the administrator saves, and its PDF. Coordinator only. */
 @Injectable({ providedIn: 'root' })
 export class ReportsService {
   private readonly http = inject(HttpClient);

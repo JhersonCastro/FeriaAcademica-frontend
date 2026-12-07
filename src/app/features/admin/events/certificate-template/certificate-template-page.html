@@ -1,0 +1,224 @@
+<nav class="breadcrumb" aria-label="Ruta">
+  <a routerLink="/admin/events">Ferias</a>
+  <span aria-hidden="true">/</span>
+  <a [routerLink]="['/admin/events', eventId]">{{ eventName() }}</a>
+  <span aria-hidden="true">/</span>
+  <span aria-current="page">Certificado</span>
+</nav>
+
+<header class="page-header">
+  <div class="page-header__text">
+    <h1 class="title-1">Plantilla del certificado</h1>
+    <p class="text-muted">
+      Un solo texto para los tres tipos de certificado de la feria: asistencia, participación y
+      reconocimiento.
+    </p>
+  </div>
+  @if (state() === 'ready') {
+    <span class="chip" [class.chip--neutral]="isDefault()" [class.chip--success]="!isDefault()">
+      {{ isDefault() ? 'Plantilla por defecto' : 'Plantilla personalizada' }}
+    </span>
+  }
+</header>
+
+@switch (state()) {
+  @case ('loading') {
+    <p class="text-muted" role="status">Cargando la plantilla…</p>
+  }
+  @case ('error') {
+    <div class="alert alert--danger" role="alert">
+      <div class="alert__body">
+        <p class="alert__title">No pudimos cargar la plantilla</p>
+        <p>{{ loadError() }}</p>
+      </div>
+    </div>
+    <div class="actions">
+      <a class="btn btn--secondary" [routerLink]="['/admin/events', eventId]"
+        >Volver a configurar la feria</a
+      >
+    </div>
+  }
+  @case ('ready') {
+    @if (notice(); as message) {
+      <div class="alert alert--success" role="status">
+        <img
+          class="alert__icon"
+          src="assets/icons/circle-check.svg"
+          width="20"
+          height="20"
+          alt=""
+        />
+        <div class="alert__body">
+          <p>{{ message }}</p>
+        </div>
+      </div>
+    }
+
+    <div class="template-layout">
+      <section class="card" aria-labelledby="template-config-title">
+        <h2 class="title-2" id="template-config-title">Configuración</h2>
+
+        <form class="form" (submit)="$event.preventDefault(); save()" novalidate>
+          <div class="field">
+            <label class="field__label" for="template-title">Título</label>
+            <div class="control" [class.control--error]="draft().title.trim().length > titleMax">
+              <input
+                class="control__input"
+                id="template-title"
+                type="text"
+                autocomplete="off"
+                [value]="draft().title"
+                (input)="onField('title', $event)"
+              />
+            </div>
+            <p class="counter" [class.counter--over]="draft().title.trim().length > titleMax">
+              {{ draft().title.length }} / {{ titleMax }}
+            </p>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="template-body">Texto</label>
+            <div class="control control--textarea" [class.control--error]="bodyInvalid()">
+              <textarea
+                class="control__input"
+                id="template-body"
+                rows="5"
+                #bodyField
+                [value]="draft().body"
+                (input)="onField('body', $event)"
+                [attr.aria-describedby]="'template-body-counter'"
+              ></textarea>
+            </div>
+            <p
+              class="counter"
+              id="template-body-counter"
+              [class.counter--over]="bodyInvalid()"
+              aria-live="polite"
+            >
+              {{ draft().body.length }} / {{ bodyMax }}
+            </p>
+          </div>
+
+          <div class="markers" role="group" aria-label="Insertar marcador en el texto">
+            <span class="markers__label">Insertar marcador</span>
+            @for (marker of markers; track marker.name) {
+              <button
+                class="btn btn--secondary btn--sm"
+                type="button"
+                (click)="insertMarker(marker.name)"
+              >
+                {{ marker.label }}
+              </button>
+            }
+          </div>
+
+          @if (saveError(); as message) {
+            <div class="alert alert--danger alert--compact" role="alert">
+              <div class="alert__body">
+                <p class="alert__title">No se pudo guardar</p>
+                <p>{{ message }}</p>
+              </div>
+            </div>
+          }
+
+          <div class="field">
+            <label class="field__label" for="template-signer-name">Firmante (opcional)</label>
+            <div
+              class="control"
+              [class.control--error]="draft().signerName.trim().length > signerMax"
+            >
+              <input
+                class="control__input"
+                id="template-signer-name"
+                type="text"
+                autocomplete="off"
+                [value]="draft().signerName"
+                (input)="onField('signerName', $event)"
+              />
+            </div>
+            <p class="counter" [class.counter--over]="draft().signerName.trim().length > signerMax">
+              {{ draft().signerName.length }} / {{ signerMax }}
+            </p>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="template-signer-role">
+              Cargo del firmante (opcional)
+            </label>
+            <div
+              class="control"
+              [class.control--error]="draft().signerRole.trim().length > signerMax"
+            >
+              <input
+                class="control__input"
+                id="template-signer-role"
+                type="text"
+                autocomplete="off"
+                [value]="draft().signerRole"
+                (input)="onField('signerRole', $event)"
+              />
+            </div>
+            <p class="counter" [class.counter--over]="draft().signerRole.trim().length > signerMax">
+              {{ draft().signerRole.length }} / {{ signerMax }}
+            </p>
+          </div>
+
+          <div class="actions">
+            <button class="btn btn--primary" type="submit" [disabled]="saving() || !dirty()">
+              {{ saving() ? 'Guardando…' : 'Guardar plantilla' }}
+            </button>
+            <button
+              class="btn btn--secondary"
+              type="button"
+              [disabled]="saving() || !dirty()"
+              (click)="discard()"
+            >
+              Descartar cambios
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card" aria-labelledby="template-preview-title">
+        <h2 class="title-2" id="template-preview-title">Vista previa</h2>
+
+        <div class="kinds" role="group" aria-label="Ver como">
+          <span class="markers__label">Ver como</span>
+          @for (option of kinds; track option) {
+            <button
+              class="btn btn--sm"
+              type="button"
+              [class.btn--primary]="kind() === option"
+              [class.btn--secondary]="kind() !== option"
+              [attr.aria-pressed]="kind() === option"
+              (click)="kind.set(option)"
+            >
+              {{ kindLabels[option] }}
+            </button>
+          }
+        </div>
+
+        <div class="certificate" aria-live="polite">
+          <p class="certificate__issuer">Universidad del Cauca</p>
+          <h3 class="certificate__title">{{ preview().title }}</h3>
+          <p class="certificate__body">{{ preview().body }}</p>
+          @if (preview().signerName || preview().signerRole) {
+            <div class="certificate__signer">
+              @if (preview().signerName; as name) {
+                <p class="certificate__signer-name">{{ name }}</p>
+              }
+              @if (preview().signerRole; as role) {
+                <p class="certificate__signer-role">{{ role }}</p>
+              }
+            </div>
+          }
+        </div>
+
+        <p class="text-small text-muted">
+          Vista previa con datos de ejemplo. El texto que no pasa la validación no se refleja hasta
+          que se corrige.
+        </p>
+      </section>
+    </div>
+  }
+}

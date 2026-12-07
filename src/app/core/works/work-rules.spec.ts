@@ -12,6 +12,7 @@ import {
   isDeadlinePassed,
   isHttpUrl,
   isReceptionNotOpen,
+  queuePositionOf,
   reviewsNewestFirst,
   sendRequirements,
 } from './work-rules';
@@ -274,5 +275,24 @@ describe('artifactName', () => {
 
   it('is null for an uploaded file that arrives without a name', () => {
     expect(artifactName({ linkUrl: null })).toBeNull();
+  });
+});
+
+describe('queuePositionOf', () => {
+  it('is the position of a submitted work', () => {
+    expect(queuePositionOf({ status: 'Submitted', queuePosition: 3 })).toBe(3);
+    expect(queuePositionOf({ status: 'Submitted', queuePosition: 1 })).toBe(1);
+  });
+
+  it('is null once the work is not waiting any more, whatever the backend sends', () => {
+    for (const status of ['Draft', 'InReview', 'Admitted', 'Evaluated', 'Cancelled'] as const) {
+      expect(queuePositionOf({ status, queuePosition: 2 }), status).toBeNull();
+    }
+  });
+
+  it('is null when there is no position (older backend, null, or nonsense)', () => {
+    expect(queuePositionOf({ status: 'Submitted' })).toBeNull();
+    expect(queuePositionOf({ status: 'Submitted', queuePosition: null })).toBeNull();
+    expect(queuePositionOf({ status: 'Submitted', queuePosition: 0 })).toBeNull();
   });
 });

@@ -8,7 +8,7 @@ import { EventSummary, EventsService } from '../../../../core/events/events.serv
 import { CurrentStage, currentStage } from '../../../../core/events/stage-plan';
 import { STAGE_LABELS, eventStatusLabel } from '../../../../core/models/labels';
 
-/** Super admin: every fair with its state and seats; each one opens its configuration. */
+/** Coordinator: every fair with its state and seats; each one opens its configuration. */
 @Component({
   selector: 'app-event-list-page',
   imports: [DatePipe, RouterLink],

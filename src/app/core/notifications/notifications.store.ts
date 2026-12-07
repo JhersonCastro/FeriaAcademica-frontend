@@ -1,5 +1,4 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
-import { forkJoin } from 'rxjs';
 import { apiErrorMessage } from '../api/api-error';
 import { AuthService } from '../auth/auth.service';
 import { NotificationDto } from '../models/notification';
@@ -113,9 +112,7 @@ export class NotificationsStore {
       return;
     }
     this.setRead(ids);
-    forkJoin(ids.map((id) => this.api.markAsRead(id))).subscribe({
-      error: () => this.refreshNow(),
-    });
+    this.api.markAllAsRead().subscribe({ error: () => this.refreshNow() });
   }
 
   dismissIncoming(): void {
