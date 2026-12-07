@@ -45,11 +45,16 @@ export interface EvaluableWorkDto {
   answered: boolean;
 }
 
-/** `GET /api/evaluations/pending`: closed fairs the person attended that have questions. */
+/**
+ * `GET /api/evaluations/pending`: fairs the person attended, with questions, whose Evaluation
+ * stage is open now (or, for old fairs without that stage, that are closed).
+ */
 export interface PendingEvaluationDto {
   eventId: string;
   eventName: string;
   questionsCount: number;
+  /** End of the Evaluation stage: the answers can be changed until then. `null` for old fairs. */
+  evaluationEndsAt?: string | null;
   works: EvaluableWorkDto[];
 }
 

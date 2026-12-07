@@ -8,8 +8,9 @@
   <div class="page-header__text">
     <h1 class="title-1">Evaluar trabajos</h1>
     <p class="text-muted">
-      Cuando una feria a la que asististe se cierra, puedes calificar sus trabajos. Responder es
-      voluntario y puedes cambiar tus respuestas después.
+      Mientras está abierta la etapa de evaluación de una feria a la que asististe, puedes calificar
+      sus trabajos. Responder es voluntario y puedes cambiar tus respuestas hasta que la etapa
+      termine.
     </p>
   </div>
 </header>
@@ -27,8 +28,8 @@
   <div class="card state">
     <span class="diamond" aria-hidden="true"></span>
     <p>
-      No tienes trabajos por evaluar. Aparecen aquí cuando se cierra una feria a la que asististe y
-      que tiene preguntas de evaluación.
+      No tienes trabajos por evaluar. Aparecen aquí mientras está abierta la etapa de evaluación de
+      una feria a la que asististe y que tiene preguntas de evaluación.
     </p>
   </div>
 } @else {
@@ -41,6 +42,10 @@
           por trabajo
         </span>
       </div>
+      @if (event.evaluationEndsAt; as endsAt) {
+        <!-- No final period: the date already ends with the one of "a. m." or "p. m.". -->
+        <p class="text-small text-muted">Puedes evaluar hasta el {{ formatDate(endsAt) }}</p>
+      }
 
       <div class="progress">
         <p class="progress__label">

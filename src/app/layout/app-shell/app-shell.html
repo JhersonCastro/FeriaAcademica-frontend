@@ -81,13 +81,16 @@
         ariaCurrentWhenActive="page"
         >Evaluar trabajos</a
       >
-      <a
-        class="nav__link"
-        routerLink="/my-qr"
-        routerLinkActive="is-active"
-        ariaCurrentWhenActive="page"
-        >Mi QR</a
-      >
+      <!-- The backend does not let the super admin register as an attendee. -->
+      @if (!isSuperAdmin()) {
+        <a
+          class="nav__link"
+          routerLink="/my-qr"
+          routerLinkActive="is-active"
+          ariaCurrentWhenActive="page"
+          >Mi QR</a
+        >
+      }
       @if (attendanceLinks(); as links) {
         <a
           class="nav__link"

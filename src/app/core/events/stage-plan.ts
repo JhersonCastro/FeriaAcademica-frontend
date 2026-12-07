@@ -152,92 +152,236 @@ export function currentStage(stages: readonly EventStageDto[], now: number): Cur
   return upcoming ? { kind: 'next', type: upcoming.type } : { kind: 'finished', type: null };
 }
 
-/** A stage that starts before the stage that comes before it in the life of a fair ends. */
-export interface StageConflict {
-  previous: StageType;
-  previousEnd: string;
-  start: string;
-}
-
-type Dated = Pick<EventStageDto, 'type' | 'startDate' | 'endDate'>;
-
-/** The stage that precedes `type` in the usual order of the stages and is in the timeline, with an end. */
-function previousStage(type: StageType, stages: readonly Dated[]): Dated | null {
-  const index = STAGE_TYPES.indexOf(type);
-  let found: Dated | null = null;
-  for (const stage of stages) {
-    const position = STAGE_TYPES.indexOf(stage.type);
-    if (
-      stage.type !== type &&
-      stage.endDate &&
-      position < index &&
-      (!found || position > STAGE_TYPES.indexOf(found.type))
-    ) {
-      found = stage;
-    }
+/**
+ * Why attendees cannot register for the fair now, or `null` when they can: the fair must have the
+ * (optional) Registration stage and it must not have ended (`AcademicEvent.EnsureRegistrationOpen`).
+ */
+export function registrationClosedReason(
+  stages: readonly Pick<EventStageDto, 'type' | 'endDate'>[],
+  now: number,
+): string | null {
+  const stage = stages.find((item) => item.type === 'Registration');
+  if (!stage) {
+    return 'Esta feria no tiene la etapa «Inscripciones», así que no admite inscripciones de asistentes.';
   }
-  return found;
-}
-
-/** The stage that `type` overlaps with, if it starts at `startIso` and the others are as given. */
-export function conflictOf(
-  type: StageType,
-  startIso: string,
-  stages: readonly Dated[],
-): StageConflict | null {
-  const previous = previousStage(type, stages);
-  if (previous?.endDate && new Date(startIso) < new Date(previous.endDate)) {
-    return { previous: previous.type, previousEnd: previous.endDate, start: startIso };
+  if (stage.endDate && now >= new Date(stage.endDate).getTime()) {
+    // No final period: the date already ends with the one of "p. m.".
+    return `Las inscripciones de esta feria cerraron el ${formatStageDate(stage.endDate)}`;
   }
   return null;
 }
 
-/** The stage that follows `type` in the usual order of the stages and is in the timeline, with a start. */
-function nextStage(type: StageType, stages: readonly Dated[]): Dated | null {
-  const index = STAGE_TYPES.indexOf(type);
-  let found: Dated | null = null;
-  for (const stage of stages) {
-    const position = STAGE_TYPES.indexOf(stage.type);
-    if (
-      stage.type !== type &&
-      stage.startDate &&
-      position > index &&
-      (!found || position < STAGE_TYPES.indexOf(found.type))
-    ) {
-      found = stage;
-    }
-  }
-  return found;
+/** The stages a fair can do without (`EventStage.IsRequired`); the rest are its minimum. */
+const OPTIONAL_STAGES: readonly StageType[] = ['Call', 'Nomination', 'Registration'];
+
+export function isRequiredStage(type: StageType): boolean {
+  return !OPTIONAL_STAGES.includes(type);
 }
 
 /**
- * What is wrong when a stage starts before the one that precedes it ends: the order the stages
- * should follow and the dates that break it.
+ * The required stages that are not in the timeline with both dates yet, in their natural order.
+ * The backend does not ask for them to publish a fair, but without them the fair is incomplete
+ * (for example, without Reception there is no submission deadline).
  */
-export function orderConflictText(type: StageType, conflict: StageConflict): string {
-  const previous = STAGE_LABELS[conflict.previous];
-  // Spanish says «e» instead of «y» before a word that starts with «i».
-  const and = /^h?i/i.test(previous) ? 'e' : 'y';
-  return (
-    `${STAGE_LABELS[type]} debe empezar después de que termine ${previous}. ` +
-    `Hoy ${STAGE_LABELS[type]} empieza el ${formatStageDate(conflict.start)} ` +
-    `${and} ${previous} termina el ${formatStageDate(conflict.previousEnd)}`
+export function missingRequiredStages(
+  stages: readonly Pick<EventStageDto, 'type' | 'startDate' | 'endDate'>[],
+): StageType[] {
+  return STAGE_TYPES.filter(
+    (type) =>
+      isRequiredStage(type) &&
+      !stages.some((stage) => stage.type === type && stage.startDate && stage.endDate),
   );
 }
 
-/** Every stage of the timeline that starts before the one that precedes it ends. */
-export function findConflicts(stages: readonly Dated[]): Map<StageType, StageConflict> {
-  const conflicts = new Map<StageType, StageConflict>();
-  for (const stage of stages) {
-    const conflict = stage.startDate ? conflictOf(stage.type, stage.startDate, stages) : null;
-    if (conflict) {
-      conflicts.set(stage.type, conflict);
-    }
-  }
-  return conflicts;
+type Edge = 'start' | 'end';
+
+/** How a date of a stage must relate to a date of another stage. */
+type Relation = 'notBefore' | 'notAfter' | 'after' | 'before' | 'sameDay';
+
+/** A rule between two stages of the timeline: `stage`'s `edge` must be `relation` `other`'s `otherEdge`. */
+export interface TimelineRule {
+  stage: StageType;
+  edge: Edge;
+  relation: Relation;
+  other: StageType;
+  otherEdge: Edge;
+  /** Why the rule exists, when it is not obvious. */
+  reason?: string;
 }
 
-/** The timeline as it would be if `type` had the dates of the draft (what the conflicts are computed on). */
+/**
+ * The rules the backend checks every time a stage is scheduled, edited or removed
+ * (`AcademicEvent.EnsureValidTimeline`). Stages may overlap; a rule applies only when both of its
+ * stages are in the timeline with dates, so the optional stages never block anything.
+ */
+export const TIMELINE_RULES: readonly TimelineRule[] = [
+  {
+    stage: 'Call',
+    edge: 'start',
+    relation: 'notBefore',
+    other: 'Configuration',
+    otherEdge: 'start',
+  },
+  { stage: 'Call', edge: 'end', relation: 'notAfter', other: 'Admission', otherEdge: 'end' },
+  {
+    stage: 'Nomination',
+    edge: 'start',
+    relation: 'sameDay',
+    other: 'Reception',
+    otherEdge: 'start',
+  },
+  { stage: 'Nomination', edge: 'end', relation: 'notAfter', other: 'Reception', otherEdge: 'end' },
+  {
+    stage: 'Admission',
+    edge: 'start',
+    relation: 'sameDay',
+    other: 'Reception',
+    otherEdge: 'start',
+  },
+  {
+    stage: 'Admission',
+    edge: 'end',
+    relation: 'after',
+    other: 'Reception',
+    otherEdge: 'end',
+    reason: 'para que los revisores alcancen a leer los trabajos de última hora',
+  },
+  { stage: 'Admission', edge: 'end', relation: 'notAfter', other: 'Event', otherEdge: 'start' },
+  { stage: 'Registration', edge: 'start', relation: 'before', other: 'Event', otherEdge: 'start' },
+  { stage: 'Registration', edge: 'end', relation: 'notAfter', other: 'Event', otherEdge: 'end' },
+  { stage: 'Evaluation', edge: 'start', relation: 'sameDay', other: 'Event', otherEdge: 'start' },
+  { stage: 'Evaluation', edge: 'end', relation: 'notAfter', other: 'Event', otherEdge: 'end' },
+  { stage: 'Results', edge: 'start', relation: 'notBefore', other: 'Evaluation', otherEdge: 'end' },
+  {
+    stage: 'Publication',
+    edge: 'start',
+    relation: 'notBefore',
+    other: 'Results',
+    otherEdge: 'end',
+  },
+];
+
+/** A rule of the timeline that the dates break, with the two dates it compares. */
+export interface RuleBreak {
+  rule: TimelineRule;
+  /** The date of `rule.stage` at `rule.edge`. */
+  date: string;
+  /** The date of `rule.other` at `rule.otherEdge`. */
+  otherDate: string;
+}
+
+type Dated = Pick<EventStageDto, 'type' | 'startDate' | 'endDate'>;
+
+/** The day of an instant in Colombia, the one the person sees; the backend compares the same. */
+function zoneDay(iso: string): string {
+  return isoToZone(iso).date;
+}
+
+function holds(relation: Relation, date: string, other: string): boolean {
+  const a = new Date(date).getTime();
+  const b = new Date(other).getTime();
+  switch (relation) {
+    case 'notBefore':
+      return a >= b;
+    case 'notAfter':
+      return a <= b;
+    case 'after':
+      return a > b;
+    case 'before':
+      return a < b;
+    case 'sameDay':
+      return zoneDay(date) === zoneDay(other);
+  }
+}
+
+/** Every rule of the timeline that the dated stages break. */
+export function ruleBreaks(stages: readonly Dated[]): RuleBreak[] {
+  const dateOf = (type: StageType, edge: Edge): string | null => {
+    const stage = stages.find((item) => item.type === type && item.startDate && item.endDate);
+    return stage ? (edge === 'start' ? stage.startDate : stage.endDate) : null;
+  };
+  return TIMELINE_RULES.flatMap((rule) => {
+    const date = dateOf(rule.stage, rule.edge);
+    const otherDate = dateOf(rule.other, rule.otherEdge);
+    return date && otherDate && !holds(rule.relation, date, otherDate)
+      ? [{ rule, date, otherDate }]
+      : [];
+  });
+}
+
+/** The same rule told from the other stage: "A not before B" is "B not after A". */
+const INVERSE: Record<Relation, Relation> = {
+  notBefore: 'notAfter',
+  notAfter: 'notBefore',
+  after: 'before',
+  before: 'after',
+  sameDay: 'sameDay',
+};
+
+const VERB: Record<Edge, string> = { start: 'empezar', end: 'terminar' };
+const POINT: Record<Edge, string> = { start: 'inicio', end: 'fin' };
+
+/** A rule as seen from one of its two stages. */
+interface Side {
+  subject: StageType;
+  edge: Edge;
+  relation: Relation;
+  other: StageType;
+  otherEdge: Edge;
+  otherDate: string;
+  reason?: string;
+}
+
+function sideOf(broken: RuleBreak, subject: StageType): Side {
+  const { rule } = broken;
+  return rule.stage === subject
+    ? { ...rule, subject, otherDate: broken.otherDate }
+    : {
+        subject,
+        edge: rule.otherEdge,
+        relation: INVERSE[rule.relation],
+        other: rule.stage,
+        otherEdge: rule.edge,
+        otherDate: broken.date,
+        reason: rule.reason,
+      };
+}
+
+/** `«Convocatoria» no puede empezar antes del inicio de «Configuración» (01/10/2026 · 8:00 a. m.).` */
+function sentence(side: Side): string {
+  const who = `«${STAGE_LABELS[side.subject]}»`;
+  const verb = VERB[side.edge];
+  const reference = `${POINT[side.otherEdge]} de «${STAGE_LABELS[side.other]}» (${formatStageDateNumeric(side.otherDate)})`;
+  const reason = side.reason ? `, ${side.reason}` : '';
+  switch (side.relation) {
+    case 'notBefore':
+      return `${who} no puede ${verb} antes del ${reference}${reason}.`;
+    case 'notAfter':
+      return `${who} no puede ${verb} después del ${reference}${reason}.`;
+    case 'after':
+      return `${who} debe ${verb} después del ${reference}${reason}.`;
+    case 'before':
+      return `${who} debe ${verb} antes del ${reference}${reason}.`;
+    case 'sameDay':
+      return `${who} debe ${verb} el mismo día que «${STAGE_LABELS[side.other]}» (${formatStageDateNumeric(side.otherDate)})${reason}.`;
+  }
+}
+
+/**
+ * What the timeline says about a broken rule: the rule and the date that breaks it (no final
+ * period: the date already ends with the one of "a. m." or "p. m.").
+ */
+export function ruleBreakText(broken: RuleBreak): string {
+  const now = broken.rule.edge === 'start' ? 'empieza' : 'termina';
+  return `${sentence(sideOf(broken, broken.rule.stage))} Ahora ${now} el ${formatStageDateNumeric(broken.date)}`;
+}
+
+/** The stages a broken rule involves, to mark them in the timeline. */
+export function brokenStages(breaks: readonly RuleBreak[]): Set<StageType> {
+  return new Set(breaks.flatMap((broken) => [broken.rule.stage, broken.rule.other]));
+}
+
+/** The timeline as it would be if `type` had the dates of the draft (what the rules are checked on). */
 export function withDraft(
   stages: readonly EventStageDto[],
   type: StageType | null,
@@ -251,16 +395,16 @@ export function withDraft(
 }
 
 /**
- * The conflicts the timeline shows. The dates typed in the form count only for a stage that is
+ * The broken rules the timeline shows. The dates typed in the form count only for a stage that is
  * already in the timeline; a stage that is not saved yet reports its problems in the form alone.
  */
 export function timelineConflicts(
   saved: readonly EventStageDto[],
   type: StageType | null,
   draft: StageDraft,
-): Map<StageType, StageConflict> {
+): RuleBreak[] {
   const editing = !!type && saved.some((stage) => stage.type === type);
-  return findConflicts(editing ? withDraft(saved, type, draft) : saved);
+  return ruleBreaks(editing ? withDraft(saved, type, draft) : saved);
 }
 
 /** The message under each input of the stage being edited. */
@@ -277,12 +421,27 @@ export interface StageValidation {
   complete: boolean;
   /** Complete and with nothing to correct: it can be saved. */
   valid: boolean;
-  conflict: StageConflict | null;
+  /** The rules of the timeline this stage would break. */
+  breaks: RuleBreak[];
 }
 
 /**
- * Checks the draft of a stage: its end must be after its start and it cannot start before the
- * stage that precedes it ends. Missing values are not an error, they only keep it from saving.
+ * The input a broken rule is shown under: the date, or the time when both dates are the same day
+ * (then only the time can be wrong).
+ */
+function fieldOf(side: Side, draft: StageDraft): keyof StageIssues {
+  const ownDate = side.edge === 'start' ? draft.startDate : draft.endDate;
+  const sameDate = side.relation !== 'sameDay' && isoToZone(side.otherDate).date === ownDate;
+  if (side.edge === 'start') {
+    return sameDate ? 'startTime' : 'startDate';
+  }
+  return sameDate ? 'endTime' : 'endDate';
+}
+
+/**
+ * Checks the draft of a stage: its end must be after its start and, once both are filled in, it
+ * must keep the rules of the timeline with the other stages. Missing values are not an error, they
+ * only keep it from saving.
  */
 export function validateDraft(
   type: StageType,
@@ -294,13 +453,6 @@ export function validateDraft(
   const end = zoneToIso(draft.endDate, draft.endTime);
   const complete = !!start && !!end;
 
-  const conflict = start ? conflictOf(type, start, stages) : null;
-  if (conflict) {
-    issues.startDate =
-      `Empieza antes de que termine «${STAGE_LABELS[conflict.previous]}» ` +
-      `(${formatStageDateNumeric(conflict.previousEnd)}). ` +
-      `${STAGE_LABELS[type]} debe empezar después de ${STAGE_LABELS[conflict.previous]}.`;
-  }
   if (start && end && new Date(end) <= new Date(start)) {
     const message = `El fin debe ser posterior al inicio (${formatStageDateNumeric(start)}).`;
     if (draft.endDate < draft.startDate) {
@@ -310,14 +462,14 @@ export function validateDraft(
     }
   }
 
-  // The same rule seen from the stage that comes next: this one cannot end after it starts.
-  const next = nextStage(type, stages);
-  if (end && next?.startDate && new Date(end) > new Date(next.startDate)) {
-    const field = isoToZone(next.startDate).date === draft.endDate ? 'endTime' : 'endDate';
-    issues[field] ??=
-      `Termina después de que empiece «${STAGE_LABELS[next.type]}» ` +
-      `(${formatStageDateNumeric(next.startDate)}). ` +
-      `${STAGE_LABELS[type]} debe terminar antes de que empiece ${STAGE_LABELS[next.type]}.`;
+  const breaks = complete
+    ? ruleBreaks(withDraft(stages, type, draft)).filter(
+        (broken) => broken.rule.stage === type || broken.rule.other === type,
+      )
+    : [];
+  for (const broken of breaks) {
+    const side = sideOf(broken, type);
+    issues[fieldOf(side, draft)] ??= sentence(side);
   }
-  return { issues, complete, valid: complete && !Object.keys(issues).length, conflict };
+  return { issues, complete, valid: complete && !Object.keys(issues).length, breaks };
 }

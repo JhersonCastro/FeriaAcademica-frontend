@@ -9,7 +9,7 @@
     <h1 class="title-1">Preguntas de evaluación</h1>
     <p class="text-muted">
       Son opcionales. Si la feria las tiene, quienes asistieron las responden por cada trabajo
-      cuando la feria se cierra.
+      mientras está abierta la etapa de evaluación.
     </p>
   </div>
 </header>
@@ -35,7 +35,7 @@
         <div class="alert__body">
           <p class="alert__title">Las preguntas ya no se pueden cambiar</p>
           <p>
-            La feria se cerró y ya tiene {{ evaluation()?.answersCount }}
+            Ya tienen {{ evaluation()?.answersCount }}
             {{ evaluation()?.answersCount === 1 ? 'respuesta' : 'respuestas' }}.
           </p>
         </div>
@@ -279,7 +279,7 @@
     </section>
 
     <p class="text-small text-muted">
-      ¿Quieres ver cómo las responde un asistente? Cuando la feria se cierre, aparecen en
+      ¿Quieres ver cómo las responde un asistente? Durante la etapa de evaluación aparecen en
       <a routerLink="/evaluate">Evaluar trabajos</a>.
     </p>
   }

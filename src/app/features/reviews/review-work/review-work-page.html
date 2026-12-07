@@ -65,7 +65,7 @@
             <p>{{ work.summary }}</p>
           }
 
-          <h3 class="title-3">Adjuntos vigentes</h3>
+          <h3 class="title-3">Adjuntos del intento {{ work.currentAttempt }}</h3>
           @if (artifacts().length) {
             <div class="table-wrap">
               <table class="table table--stack">
@@ -155,7 +155,19 @@
               </div>
             }
 
-            @if (work.status === 'Submitted') {
+            @if (!fairLive()) {
+              <div class="alert alert--info" role="status">
+                <div class="alert__body">
+                  <p class="alert__title">La feria ya no admite revisiones</p>
+                  <p>
+                    En su estado actual no se puede abrir la revisión ni registrar una decisión.
+                  </p>
+                </div>
+              </div>
+              <div class="actions">
+                <a class="btn btn--secondary" routerLink="/reviews">Volver a la bandeja</a>
+              </div>
+            } @else if (work.status === 'Submitted') {
               <p>
                 Abre la revisión para registrar tu decisión. Desde ese momento el participante ya no
                 podrá retirar ni reemplazar el trabajo.
@@ -181,11 +193,14 @@
                         name="decision"
                         [value]="option"
                         [checked]="decision() === option"
+                        [disabled]="!available(option)"
                         (change)="onDecision($event)"
                       />
                       <span class="choice__text">
                         <span class="choice__title">{{ decisionLabels[option] }}</span>
-                        <span class="text-small text-muted">{{ decisionHints[option] }}</span>
+                        <span class="text-small text-muted">{{
+                          available(option) ? decisionHints[option] : sendBackClosedHint
+                        }}</span>
                       </span>
                     </label>
                   }

@@ -193,6 +193,12 @@
           }
 
           <h3 class="title-3">Adjuntos y versiones</h3>
+          @if (work.currentAttempt > 1 && artifacts().length) {
+            <p class="text-small text-muted">
+              El evaluador ve los adjuntos del intento {{ work.currentAttempt }}. Los de intentos
+              anteriores quedan como historial.
+            </p>
+          }
           @if (artifacts().length) {
             <div class="table-wrap">
               <table class="table table--stack">
@@ -211,6 +217,8 @@
                         {{ artifactLabels[artifact.type] }}
                         @if (artifact.isFinal) {
                           <span class="chip chip--success">Versión final</span>
+                        } @else if (!artifact.current) {
+                          <span class="chip chip--neutral">Intento {{ artifact.attempt }}</span>
                         }
                         <span class="table__secondary">{{
                           artifact.uploadedAt | date: 'd MMM y, h:mm a'
@@ -329,106 +337,120 @@
         <section class="card card--narrow" aria-labelledby="work-replace-title">
           <h2 class="title-2" id="work-replace-title">Subir mi trabajo</h2>
           <p class="text-muted">
-            @if (artifacts().length) {
-              Tu archivo anterior no se borra: queda en el historial y el evaluador verá el más
-              reciente.
-              @if (work.status === 'Submitted') {
+            @if (attemptCount()) {
+              Los adjuntos se suman y ninguno se borra: el evaluador verá todos los de este intento
+              ({{ attemptCount() }} de {{ maxArtifacts }}).
+              @if (work.status === 'Submitted' && !attemptFull()) {
                 Al subir otro, el trabajo entra al final de la cola de revisión.
               }
+            } @else if (work.currentAttempt > 1) {
+              Sube tu versión corregida: el evaluador solo verá los adjuntos de este intento (hasta
+              {{ maxArtifacts }}).
             } @else {
-              Sube el PDF de tu trabajo o pega un enlace.
+              Sube el PDF de tu trabajo o pega un enlace (hasta {{ maxArtifacts }} adjuntos).
             }
           </p>
 
           <form class="form" [formGroup]="form" (ngSubmit)="askSend('send-version')" novalidate>
-            <div class="source-row">
-              <div class="source-toggle" role="group" aria-label="Cómo entregas tu trabajo">
-                <button
-                  type="button"
-                  class="source-toggle__option"
-                  [class.source-toggle__option--on]="source() === 'file'"
-                  [attr.aria-pressed]="source() === 'file'"
-                  [disabled]="saving()"
-                  (click)="chooseSource('file')"
-                >
-                  <img
-                    [src]="
-                      source() === 'file'
-                        ? 'assets/icons/upload-navy.svg'
-                        : 'assets/icons/upload-muted.svg'
-                    "
-                    width="16"
-                    height="16"
-                    alt=""
-                  />
-                  Subir un PDF
-                </button>
-                <button
-                  type="button"
-                  class="source-toggle__option"
-                  [class.source-toggle__option--on]="source() === 'link'"
-                  [attr.aria-pressed]="source() === 'link'"
-                  [disabled]="saving()"
-                  (click)="chooseSource('link')"
-                >
-                  <img
-                    [src]="
-                      source() === 'link'
-                        ? 'assets/icons/link-navy.svg'
-                        : 'assets/icons/link-muted.svg'
-                    "
-                    width="16"
-                    height="16"
-                    alt=""
-                  />
-                  Pegar un enlace
-                </button>
-              </div>
-
-              <div class="control type-select">
-                <label class="type-select__prefix" for="replace-type">Tipo de adjunto</label>
-                <select
-                  class="control__input type-select__input"
-                  id="replace-type"
-                  formControlName="type"
-                >
-                  @for (type of artifactTypes; track type) {
-                    <option [value]="type">{{ artifactLabels[type] }}</option>
+            @if (attemptFull()) {
+              <div class="alert alert--info alert--compact" role="status">
+                <p>
+                  Este intento ya tiene {{ maxArtifacts }} adjuntos, el máximo: no puedes subir más.
+                  @if (work.status === 'Draft') {
+                    Envíalo tal como está.
                   }
-                </select>
+                </p>
               </div>
-            </div>
-
-            <div class="upload-fields">
-              @if (source() === 'link') {
-                <div class="field">
-                  <label class="field__label" for="replace-link">Enlace a la nueva versión</label>
-                  <div class="control" [class.control--error]="showLinkError()">
-                    <input
-                      class="control__input"
-                      id="replace-link"
-                      type="url"
-                      inputmode="url"
-                      placeholder="https://…"
-                      formControlName="linkUrl"
-                      [attr.aria-invalid]="showLinkError()"
-                      aria-describedby="replace-link-help"
+            } @else {
+              <div class="source-row">
+                <div class="source-toggle" role="group" aria-label="Cómo entregas tu trabajo">
+                  <button
+                    type="button"
+                    class="source-toggle__option"
+                    [class.source-toggle__option--on]="source() === 'file'"
+                    [attr.aria-pressed]="source() === 'file'"
+                    [disabled]="saving()"
+                    (click)="chooseSource('file')"
+                  >
+                    <img
+                      [src]="
+                        source() === 'file'
+                          ? 'assets/icons/upload-navy.svg'
+                          : 'assets/icons/upload-muted.svg'
+                      "
+                      width="16"
+                      height="16"
+                      alt=""
                     />
-                  </div>
-                  @if (showLinkError()) {
-                    <p class="field__error" id="replace-link-help">
-                      Pega una dirección completa que empiece por https://
-                    </p>
-                  } @else {
-                    <p class="field__hint" id="replace-link-help">
-                      Por ejemplo, el enlace de Google Drive del PDF con permiso de lectura.
-                    </p>
-                  }
+                    Subir un PDF
+                  </button>
+                  <button
+                    type="button"
+                    class="source-toggle__option"
+                    [class.source-toggle__option--on]="source() === 'link'"
+                    [attr.aria-pressed]="source() === 'link'"
+                    [disabled]="saving()"
+                    (click)="chooseSource('link')"
+                  >
+                    <img
+                      [src]="
+                        source() === 'link'
+                          ? 'assets/icons/link-navy.svg'
+                          : 'assets/icons/link-muted.svg'
+                      "
+                      width="16"
+                      height="16"
+                      alt=""
+                    />
+                    Pegar un enlace
+                  </button>
                 </div>
-              } @else {
-                <ng-container [ngTemplateOutlet]="pdfField" />
-              }
-            </div>
+
+                <div class="control type-select">
+                  <label class="type-select__prefix" for="replace-type">Tipo de adjunto</label>
+                  <select
+                    class="control__input type-select__input"
+                    id="replace-type"
+                    formControlName="type"
+                  >
+                    @for (type of artifactTypes; track type) {
+                      <option [value]="type">{{ artifactLabels[type] }}</option>
+                    }
+                  </select>
+                </div>
+              </div>
+
+              <div class="upload-fields">
+                @if (source() === 'link') {
+                  <div class="field">
+                    <label class="field__label" for="replace-link">Enlace a la nueva versión</label>
+                    <div class="control" [class.control--error]="showLinkError()">
+                      <input
+                        class="control__input"
+                        id="replace-link"
+                        type="url"
+                        inputmode="url"
+                        placeholder="https://…"
+                        formControlName="linkUrl"
+                        [attr.aria-invalid]="showLinkError()"
+                        aria-describedby="replace-link-help"
+                      />
+                    </div>
+                    @if (showLinkError()) {
+                      <p class="field__error" id="replace-link-help">
+                        Pega una dirección completa que empiece por https://
+                      </p>
+                    } @else {
+                      <p class="field__hint" id="replace-link-help">
+                        Por ejemplo, el enlace de Google Drive del PDF con permiso de lectura.
+                      </p>
+                    }
+                  </div>
+                } @else {
+                  <ng-container [ngTemplateOutlet]="pdfField" />
+                }
+              </div>
+            }
 
             @if (formError(); as message) {
               <div class="alert alert--danger alert--compact" role="alert">
@@ -438,41 +460,50 @@
 
             @if (confirmingSend()) {
               <ng-container [ngTemplateOutlet]="confirmBox" />
-            } @else {
+            } @else if (!attemptFull() || work.status === 'Draft') {
               <div class="actions">
-                <button class="btn btn--primary" type="submit" [disabled]="saving()">
-                  {{
-                    saving()
-                      ? 'Guardando…'
-                      : work.status === 'Submitted'
-                        ? 'Reemplazar y reenviar'
-                        : 'Guardar y enviar'
-                  }}
-                </button>
-                @if (work.status === 'Draft') {
-                  <button
-                    class="btn btn--secondary"
-                    type="button"
-                    [disabled]="saving()"
-                    (click)="saveDraftVersion()"
-                  >
-                    Solo guardar la versión
+                @if (!attemptFull()) {
+                  <button class="btn btn--primary" type="submit" [disabled]="saving()">
+                    {{
+                      saving()
+                        ? 'Guardando…'
+                        : work.status === 'Submitted'
+                          ? 'Reemplazar y reenviar'
+                          : 'Guardar y enviar'
+                    }}
                   </button>
-                  @if (artifacts().length) {
+                  @if (work.status === 'Draft') {
                     <button
-                      class="btn btn--text"
+                      class="btn btn--secondary"
                       type="button"
                       [disabled]="saving()"
-                      (click)="askSend('send-draft')"
+                      (click)="saveDraftVersion()"
                     >
-                      Enviar sin cambios
+                      Solo guardar la versión
                     </button>
                   }
+                }
+                @if (work.status === 'Draft' && attemptCount()) {
+                  <button
+                    class="btn btn--text"
+                    type="button"
+                    [disabled]="saving()"
+                    (click)="askSend('send-draft')"
+                  >
+                    Enviar sin cambios
+                  </button>
                 }
               </div>
             }
           </form>
         </section>
+      } @else if ((work.status === 'Draft' || work.status === 'Submitted') && !fairLive()) {
+        <div class="alert alert--warning" role="status">
+          <div class="alert__body">
+            <p class="alert__title">La feria ya no recibe trabajos</p>
+            <p>En su estado actual no se pueden subir ni reenviar versiones.</p>
+          </div>
+        </div>
       } @else if ((work.status === 'Draft' || work.status === 'Submitted') && deadlinePassed()) {
         <div class="alert alert--warning" role="status">
           <div class="alert__body">

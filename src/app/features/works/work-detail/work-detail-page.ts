@@ -5,6 +5,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Observable, concatMap, filter, finalize, map, of, tap } from 'rxjs';
 import { apiErrorMessage } from '../../../core/api/api-error';
 import { AuthService } from '../../../core/auth/auth.service';
+import { isLive } from '../../../core/events/event-rules';
 import {
   AddedArtifact,
   ArtifactTypeName,
@@ -14,6 +15,7 @@ import {
 import {
   ARTIFACT_TYPES,
   ARTIFACT_TYPE_LABELS,
+  MAX_ARTIFACTS_PER_ATTEMPT,
   MAX_FILE_MB,
   REVIEW_RESULT_CHIPS,
   REVIEW_RESULT_LABELS,
@@ -22,6 +24,7 @@ import {
   artifactHref,
   artifactName,
   artifactRows,
+  attemptArtifactCount,
   canReplace,
   canReturnToDraft,
   canSubmitFinalVersion,
@@ -109,20 +112,32 @@ export class WorkDetailPage {
   protected readonly work = signal<WorkDto | null>(null);
   protected readonly errorMessage = signal<string | null>(null);
 
-  protected readonly artifacts = computed(() => artifactRows(this.work()?.artifacts ?? []));
+  protected readonly artifacts = computed(() => {
+    const work = this.work();
+    return work ? artifactRows(work.artifacts, work.currentAttempt) : [];
+  });
+  /** Files and links of the current attempt, out of `MAX_ARTIFACTS_PER_ATTEMPT`. */
+  protected readonly attemptCount = computed(() => {
+    const work = this.work();
+    return work ? attemptArtifactCount(work.artifacts, work.currentAttempt) : 0;
+  });
+  protected readonly attemptFull = computed(() => this.attemptCount() >= MAX_ARTIFACTS_PER_ATTEMPT);
+  protected readonly maxArtifacts = MAX_ARTIFACTS_PER_ATTEMPT;
   protected readonly reviews = computed(() => reviewsNewestFirst(this.work()?.reviews ?? []));
   protected readonly latestReview = computed(() => this.reviews()[0] ?? null);
 
   protected readonly deadlinePassed = computed(() =>
     isDeadlinePassed(this.work()?.submissionDeadline ?? null),
   );
+  /** Only a published or ongoing fair takes new versions (the backend refuses them otherwise). */
+  protected readonly fairLive = computed(() => isLive(this.work()?.eventStatus));
   protected readonly replaceable = computed(() => {
     const work = this.work();
-    return work !== null && canReplace(work.status, work.submissionDeadline);
+    return work !== null && this.fairLive() && canReplace(work.status, work.submissionDeadline);
   });
-  /** Back to draft after "approved with changes": the participant must correct and resend. */
+  /** Back to draft after being sent back: the participant must correct and resend. */
   protected readonly needsCorrection = computed(
-    () => this.work()?.status === 'Draft' && this.latestReview()?.result === 'Rejected',
+    () => this.work()?.status === 'Draft' && this.latestReview()?.result === 'SentBack',
   );
   protected readonly withdrawable = computed(() => {
     const work = this.work();
@@ -144,7 +159,7 @@ export class WorkDetailPage {
   /** HU-017: what a draft needs before it can be sent. */
   protected readonly requirements = computed(() => {
     const work = this.work();
-    return work ? sendRequirements(work.artifacts.length, work.submissionDeadline) : [];
+    return work ? sendRequirements(this.attemptCount(), work.submissionDeadline) : [];
   });
 
   protected readonly confirming = signal<PendingAction | null>(null);

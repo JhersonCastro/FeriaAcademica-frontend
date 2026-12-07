@@ -13,6 +13,7 @@ const LINK: WorkArtifactDto = {
   id: 'a1',
   type: 'Document',
   version: 1,
+  attempt: 1,
   fileUrl: null,
   linkUrl: 'https://example.org/informe',
   uploadedAt: '2026-10-28T12:00:00Z',
@@ -283,6 +284,54 @@ describe('WorkDetailPage actions', () => {
 
     expect(button(root, 'Devolver a Borrador')).toBeUndefined();
     expect(root.textContent).toContain('La convocatoria está cerrada');
+  });
+
+  it('asks a work sent back for new files in its new attempt', async () => {
+    const root = await open(
+      work({
+        currentAttempt: 2,
+        rejectionCount: 1,
+        artifacts: [LINK],
+        reviews: [
+          {
+            attempt: 1,
+            result: 'SentBack',
+            observations: 'Falta la calibración.',
+            resolvedAt: '2026-10-29T12:00:00Z',
+          },
+        ],
+      }),
+    );
+    const text = root.textContent ?? '';
+    const pending = [...root.querySelectorAll('.checklist__item')].map((item) =>
+      item.classList.contains('checklist__item--pending'),
+    );
+
+    expect(text).toContain('Tu trabajo volvió a Borrador');
+    expect(text).toContain('Devuelto para corregir');
+    expect(text).toContain('El evaluador ve los adjuntos del intento 2');
+    expect(root.querySelector('tbody .chip')?.textContent?.trim()).toBe('Intento 1');
+    // The files of attempt 1 do not count: the reviewer would see nothing.
+    expect(pending).toEqual([true, false]);
+    expect(button(root, 'Enviar sin cambios')).toBeUndefined();
+  });
+
+  it('stops offering uploads once the attempt has 5 files or links', async () => {
+    const five = [1, 2, 3, 4, 5].map((version) => ({ ...LINK, id: `a${version}`, version }));
+    const root = await open(work({ artifacts: five }));
+
+    expect(root.textContent).toContain('Este intento ya tiene 5 adjuntos, el máximo');
+    expect(root.querySelector('#replace-file')).toBeNull();
+    expect(button(root, 'Guardar y enviar')).toBeUndefined();
+    expect(button(root, 'Enviar sin cambios')).toBeDefined();
+  });
+
+  it('offers no new version once the fair is no longer live', async () => {
+    const root = await open(work({ eventStatus: 'Closed', artifacts: [LINK] }));
+
+    expect(root.textContent).toContain('La feria ya no recibe trabajos');
+    expect(root.textContent).not.toContain('Subir mi trabajo');
+    expect(button(root, 'Enviar sin cambios')).toBeUndefined();
   });
 
   it('marks the final version in the list of attachments', async () => {

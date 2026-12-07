@@ -4,6 +4,8 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { ActivatedRoute } from '@angular/router';
 import { apiErrorMessage } from '../../../core/api/api-error';
 import { AuthService } from '../../../core/auth/auth.service';
+import { canInvite } from '../../../core/events/event-rules';
+import { EventStatus, EventsService } from '../../../core/events/events.service';
 import { InvitationsService } from '../../../core/invitations/invitations.service';
 import { InvitationRole } from '../../../core/models/invitation';
 import { EVENT_ROLE_LABELS, INVITATION_ROLES } from '../../../core/models/labels';
@@ -49,6 +51,21 @@ export class InvitePage {
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly lastSent = signal<SentInvitation | null>(null);
 
+  /** The fair's status; `null` until it loads (or if it cannot), then the backend decides. */
+  private readonly status = signal<EventStatus | null>(null);
+  /** A closed, archived or cancelled fair takes no more invitations. */
+  protected readonly invitable = computed(() => canInvite(this.status()));
+
+  constructor() {
+    inject(EventsService)
+      .list()
+      .subscribe({
+        next: (events) =>
+          this.status.set(events.find((event) => event.id === this.eventId)?.status ?? null),
+        error: () => this.status.set(null),
+      });
+  }
+
   protected showEmailError(): boolean {
     const control = this.form.controls.email;
     return control.invalid && (control.touched || this.submitted());
@@ -56,7 +73,7 @@ export class InvitePage {
 
   protected send(): void {
     this.submitted.set(true);
-    if (this.form.invalid) {
+    if (this.form.invalid || !this.invitable()) {
       return;
     }
 

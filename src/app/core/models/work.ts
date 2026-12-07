@@ -1,3 +1,5 @@
+import { EventStatus } from '../events/events.service';
+
 export type WorkStatus =
   | 'Draft'
   | 'Submitted'
@@ -8,10 +10,10 @@ export type WorkStatus =
   | 'Cancelled';
 
 /** Result stored for each review attempt (`WorkReviewDto.result`, `MyWorkDto.lastReviewResult`). */
-export type ReviewResult = 'Admitted' | 'Rejected' | 'DefinitiveRejection';
+export type ReviewResult = 'Admitted' | 'SentBack' | 'DefinitiveRejection';
 
 /** What the reviewer chooses (`POST /api/reviews/{workId}/decision`). */
-export type ReviewDecision = 'Approved' | 'ApprovedWithChanges' | 'Rejected';
+export type ReviewDecision = 'Approved' | 'SendBack' | 'Rejected';
 
 export type ArtifactTypeName = 'Document' | 'Poster' | 'Presentation' | 'Video' | 'Code' | 'Other';
 
@@ -44,11 +46,16 @@ export interface MyWorkDto {
   lastReviewObservations: string | null;
 }
 
-/** Every version of every artifact; the highest version of each type is the current one. */
+/**
+ * A file or link of a work. Every attempt keeps its own: the ones of `currentAttempt` are what the
+ * reviewer sees, the earlier ones are history.
+ */
 export interface WorkArtifactDto {
   id: string;
   type: ArtifactTypeName;
   version: number;
+  /** The attempt of the work the artifact was uploaded in. */
+  attempt: number;
   fileUrl: string | null;
   linkUrl: string | null;
   uploadedAt: string;
@@ -86,6 +93,8 @@ export interface WorkDto {
   closure: string | null;
   closureReason: string | null;
   closedAt: string | null;
+  /** The status of the fair: only a live one (published or in progress) takes new versions. */
+  eventStatus?: EventStatus;
   artifacts: WorkArtifactDto[];
   reviews: WorkReviewDto[];
 }
@@ -105,7 +114,14 @@ export interface AssignedWorkDto {
   rejectionCount: number;
   maxRejections: number;
   enqueuedAt: string | null;
-  /** Latest version of each artifact type. */
+  /** The status of the fair: only a live one (published or in progress) takes reviews. */
+  eventStatus?: EventStatus;
+  /**
+   * False once the reception stage ended or the fair is no longer live: the work can only be
+   * approved or rejected.
+   */
+  canSendBack: boolean;
+  /** The files and links of the attempt under review, plus the final version if delivered. */
   artifacts: WorkArtifactDto[];
 }
 

@@ -43,39 +43,71 @@
     <h2 class="title-2" id="state-title">Estado de la feria</h2>
     @if (publishable()) {
       <p class="text-muted">
-        Está en configuración. Programa al menos una etapa y publícala para abrir las inscripciones.
+        Está en configuración. Para publicarla debe tener con fechas todas sus etapas obligatorias.
+        Los asistentes solo pueden inscribirse si la feria tiene la etapa «Inscripciones».
       </p>
     } @else if (closable()) {
       <p class="text-muted">
         Está abierta. Al cerrarla se detienen las inscripciones y se habilitan los certificados.
       </p>
+    } @else if (archivable()) {
+      <p class="text-muted">
+        Está cerrada. Puedes archivarla cuando ya no se necesite: se sigue pudiendo consultar.
+      </p>
+    } @else if (event.status === 'Cancelled') {
+      <p class="text-muted">Esta feria fue cancelada y ya no admite cambios.</p>
+      @if (event.cancellationReason) {
+        <p class="cancel-reason">Motivo: {{ event.cancellationReason }}</p>
+      }
     } @else {
       <p class="text-muted">Esta feria ya no admite cambios de estado.</p>
     }
+    <!-- The missing stages blink in the list; this tells the same to screen readers. -->
+    <p class="visually-hidden" role="status">{{ publishBlocked() }}</p>
 
     @if (confirming(); as action) {
-      <div class="alert alert--warning" role="alertdialog" aria-labelledby="confirm-title">
+      <div
+        class="alert"
+        [class.alert--warning]="action !== 'cancel'"
+        [class.alert--danger]="action === 'cancel'"
+        role="alertdialog"
+        aria-labelledby="confirm-title"
+      >
         <div class="alert__body">
-          <p class="alert__title" id="confirm-title">
-            {{ action === 'publish' ? '¿Publicar esta feria?' : '¿Cerrar esta feria?' }}
-          </p>
-          <p>
-            {{
-              action === 'publish'
-                ? 'Quedará abierta a inscripciones y asistencia.'
-                : 'Esta acción no se puede deshacer: se detienen las inscripciones y se habilitan los certificados.'
-            }}
-          </p>
+          <p class="alert__title" id="confirm-title">{{ confirmations[action].title }}</p>
+          <p>{{ confirmations[action].text }}</p>
+          @if (action === 'cancel') {
+            <div class="field">
+              <label class="field__label" for="cancel-reason">Motivo de la cancelación</label>
+              <div
+                class="control control--textarea"
+                [class.control--error]="cancelAttempted() && cancelReasonError()"
+              >
+                <textarea
+                  class="control__input"
+                  id="cancel-reason"
+                  rows="3"
+                  [attr.maxlength]="maxReason"
+                  [value]="cancelReason()"
+                  [attr.aria-invalid]="cancelAttempted() && !!cancelReasonError()"
+                  (input)="onCancelReason($event)"
+                ></textarea>
+              </div>
+              @if (cancelAttempted() && cancelReasonError(); as message) {
+                <p class="field__error">{{ message }}</p>
+              }
+            </div>
+          }
           <div class="actions">
             <button
               class="btn"
-              [class.btn--primary]="action === 'publish'"
-              [class.btn--accent]="action === 'close'"
+              [class.btn--primary]="action === 'publish' || action === 'archive'"
+              [class.btn--accent]="action === 'close' || action === 'cancel'"
               type="button"
               [disabled]="acting()"
               (click)="runAction()"
             >
-              {{ acting() ? 'Procesando…' : action === 'publish' ? 'Sí, publicar' : 'Sí, cerrar' }}
+              {{ acting() ? 'Procesando…' : confirmations[action].button }}
             </button>
             <button
               class="btn btn--text"
@@ -83,21 +115,29 @@
               [disabled]="acting()"
               (click)="confirming.set(null)"
             >
-              Cancelar
+              Volver
             </button>
           </div>
         </div>
       </div>
-    } @else if (publishable() || closable()) {
+    } @else if (publishable() || closable() || archivable() || cancellable()) {
       <div class="actions">
         @if (publishable()) {
-          <button class="btn btn--primary" type="button" (click)="confirming.set('publish')">
+          <button class="btn btn--primary" type="button" (click)="askPublish()">
             Publicar feria
           </button>
         }
         @if (closable()) {
-          <button class="btn btn--accent" type="button" (click)="confirming.set('close')">
-            Cerrar feria
+          <button class="btn btn--accent" type="button" (click)="ask('close')">Cerrar feria</button>
+        }
+        @if (archivable()) {
+          <button class="btn btn--primary" type="button" (click)="ask('archive')">
+            Archivar feria
+          </button>
+        }
+        @if (cancellable()) {
+          <button class="btn btn--danger" type="button" (click)="ask('cancel')">
+            Cancelar feria
           </button>
         }
       </div>
@@ -201,6 +241,9 @@
             >
               <span class="stage-card__name">{{ stageLabels[item.stage.type] }}</span>
               <span class="chip" [class]="item.kind.chip">{{ item.kind.label }}</span>
+              @if (item.unsaved) {
+                <span class="stage-card__unsaved">Sin guardar</span>
+              }
               @if (item.stage.startDate && item.stage.endDate) {
                 <span class="stage-card__label">Inicio</span>
                 <span class="stage-card__date">{{ formatDate(item.stage.startDate) }}</span>
@@ -214,12 +257,44 @@
         }
       </ol>
 
-      @for (item of conflictList(); track item.type) {
+      @if (editingTogether()) {
+        <div class="pending-bar" role="region" aria-label="Cambios sin guardar">
+          <div class="pending-bar__text">
+            <p class="pending-bar__title">Cambios sin guardar: {{ pendingNames() }}</p>
+            <p class="text-small text-muted">
+              Se guardan juntos: las reglas entre etapas se revisan con todos los cambios aplicados.
+              @if (pendingBroken()) {
+                Corrige las fechas marcadas con conflicto para poder guardarlos.
+              }
+            </p>
+          </div>
+          <div class="actions">
+            <button
+              class="btn btn--primary"
+              type="button"
+              [disabled]="pendingBroken() || stageSaving()"
+              (click)="savePending()"
+            >
+              {{ stageSaving() ? 'Guardando…' : 'Guardar cambios' }}
+            </button>
+            <button
+              class="btn btn--text"
+              type="button"
+              [disabled]="stageSaving()"
+              (click)="discardPending()"
+            >
+              Descartar
+            </button>
+          </div>
+        </div>
+      }
+
+      @for (text of conflictList(); track text) {
         <div class="alert alert--danger" role="alert">
           <span class="alert__mark" aria-hidden="true">!</span>
           <div class="alert__body">
-            <p class="alert__title">Las etapas no van en el orden correcto</p>
-            <p>{{ orderConflict(item.type, item.conflict) }}</p>
+            <p class="alert__title">Las fechas de las etapas no encajan</p>
+            <p>{{ text }}</p>
           </div>
         </div>
       }
@@ -228,11 +303,11 @@
 
   @if (schedulable() && !stagesLoading() && !stagesLoadError()) {
     <div class="stages-row">
-      <section class="card" aria-labelledby="available-title">
+      <section class="card" id="available-stages" aria-labelledby="available-title">
         <h2 class="title-2" id="available-title">Etapas disponibles</h2>
         <p class="text-muted">
           Elige una etapa para añadirla a la línea de tiempo. Se ordenan solas por su fecha de
-          inicio.
+          inicio y pueden solaparse.
         </p>
         <ul class="available">
           @for (type of stageTypes; track type) {
@@ -240,6 +315,7 @@
               <button
                 class="available__item"
                 type="button"
+                [class.is-missing]="blinking().has(type)"
                 [class.is-added]="added(type)"
                 [class.is-selected]="selected() === type"
                 [attr.aria-pressed]="selected() === type"
@@ -253,6 +329,9 @@
                   <span class="available__hint">{{
                     added(type) ? 'En la línea de tiempo' : stageDescriptions[type]
                   }}</span>
+                  @if (required(type)) {
+                    <span class="available__required">* obligatoria</span>
+                  }
                 </span>
               </button>
             </li>
@@ -369,6 +448,12 @@
                     vigente.
                   </p>
                 }
+                @if (!editingTogether() && rangeReady()) {
+                  <p>
+                    Si para arreglarlo hay que mover otra etapa, usa «Cambiar junto con otras
+                    etapas».
+                  </p>
+                }
               </div>
             } @else if (duration(); as length) {
               <div class="summary">
@@ -377,6 +462,8 @@
                   <p>
                     El fin de «Recepción de trabajos» es la fecha límite de entrega de los trabajos.
                   </p>
+                } @else if (type === 'Registration') {
+                  <p>Los asistentes pueden inscribirse hasta el fin de «Inscripciones».</p>
                 }
               </div>
             }
@@ -393,30 +480,61 @@
             </div>
           }
 
-          <div class="actions">
-            <button
-              class="btn btn--primary"
-              type="button"
-              [disabled]="!validation()?.valid || stageSaving()"
-              (click)="saveStage()"
-            >
-              {{ stageSaving() ? 'Guardando…' : 'Guardar etapa' }}
-            </button>
-            @if (selectedSaved()) {
-              <button
-                class="btn btn--danger"
-                type="button"
-                [disabled]="stageSaving()"
-                (click)="removeStage()"
-              >
-                Quitar de la línea de tiempo
-              </button>
-            }
-          </div>
-          @if (type === 'Reception' && selectedSaved()) {
+          @if (editingTogether()) {
             <p class="text-small text-muted">
-              Si la quitas, los trabajos se quedan sin fecha límite de envío.
+              Lo que cambies aquí se guarda junto con las demás etapas con «Guardar cambios».
             </p>
+            @if (pending().has(type)) {
+              <div class="actions">
+                <button
+                  class="btn btn--text"
+                  type="button"
+                  [disabled]="stageSaving()"
+                  (click)="dropFromPending()"
+                >
+                  Sacar de los cambios
+                </button>
+              </div>
+            }
+          } @else {
+            <div class="actions">
+              <button
+                class="btn btn--primary"
+                type="button"
+                [disabled]="!validation()?.valid || stageSaving()"
+                (click)="saveStage()"
+              >
+                {{ stageSaving() ? 'Guardando…' : 'Guardar etapa' }}
+              </button>
+              <button
+                class="btn btn--secondary"
+                type="button"
+                [disabled]="!rangeReady() || stageSaving()"
+                (click)="editTogether()"
+              >
+                Cambiar junto con otras etapas
+              </button>
+              <!-- The backend does not let a published fair lose a required stage. -->
+              @if (selectedSaved() && (event.status === 'Configuration' || !required(type))) {
+                <button
+                  class="btn btn--danger"
+                  type="button"
+                  [disabled]="stageSaving()"
+                  (click)="removeStage()"
+                >
+                  Quitar de la línea de tiempo
+                </button>
+              }
+            </div>
+            @if (selectedSaved() && type === 'Reception' && event.status === 'Configuration') {
+              <p class="text-small text-muted">
+                Si la quitas, los trabajos se quedan sin fecha límite de envío.
+              </p>
+            } @else if (selectedSaved() && type === 'Registration') {
+              <p class="text-small text-muted">
+                Si la quitas, nadie más podrá inscribirse ni obtener su QR de ingreso.
+              </p>
+            }
           }
         } @else {
           <h2 class="title-2" id="config-title">Configurar etapa</h2>

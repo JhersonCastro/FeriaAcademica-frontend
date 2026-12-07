@@ -12,7 +12,8 @@ import {
   ParticipationDto,
   ProfessorDto,
 } from '../../../core/events/events.service';
-import { isDeadlinePassed } from '../../../core/works/work-rules';
+import { isLive } from '../../../core/events/event-rules';
+import { isDeadlinePassed, isReceptionNotOpen } from '../../../core/works/work-rules';
 import { WorksService } from '../../../core/works/works.service';
 
 /**
@@ -55,12 +56,21 @@ export class CreateWorkPage {
 
   /** The select's value as a signal, so the deadline follows the chosen fair. */
   private readonly selectedEventId = signal('');
-  protected readonly deadline = computed(
-    () =>
-      this.eventDetails()?.find((event) => event.id === this.selectedEventId())
-        ?.submissionDeadline ?? null,
+  private readonly selectedEvent = computed(
+    () => this.eventDetails()?.find((event) => event.id === this.selectedEventId()) ?? null,
   );
+  protected readonly deadline = computed(() => this.selectedEvent()?.submissionDeadline ?? null);
   protected readonly deadlinePassed = computed(() => isDeadlinePassed(this.deadline()));
+  /** When the Reception stage opens, if it has not yet: no work can be created before. */
+  protected readonly opensAt = computed(() => {
+    const opensAt = this.selectedEvent()?.submissionOpensAt ?? null;
+    return isReceptionNotOpen(opensAt) ? opensAt : null;
+  });
+  /** Only a published or ongoing fair takes works (the backend refuses them otherwise). */
+  protected readonly fairNotLive = computed(() => {
+    const event = this.selectedEvent();
+    return event !== null && !isLive(event.status);
+  });
   /** The professor who invited the participant: the work's reviewer. */
   protected readonly reviewer = computed(() => {
     const invitedBy = this.participation()?.invitedBy;
@@ -75,6 +85,8 @@ export class CreateWorkPage {
       this.participation() !== null &&
       this.reviewer() !== null &&
       !this.deadlinePassed() &&
+      !this.opensAt() &&
+      !this.fairNotLive() &&
       !this.loadingEvent(),
   );
 
@@ -107,7 +119,7 @@ export class CreateWorkPage {
     this.submitted.set(true);
     const participation = this.participation();
     const reviewer = this.reviewer();
-    if (this.form.invalid || !participation || !reviewer || this.deadlinePassed()) {
+    if (this.form.invalid || !participation || !reviewer || !this.canCreate()) {
       this.form.markAllAsTouched();
       return;
     }

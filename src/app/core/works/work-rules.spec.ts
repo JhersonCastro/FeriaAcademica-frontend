@@ -3,6 +3,7 @@ import {
   artifactHref,
   artifactName,
   artifactRows,
+  attemptArtifactCount,
   canReplace,
   canReturnToDraft,
   canSubmitFinalVersion,
@@ -10,48 +11,94 @@ import {
   decisionError,
   isDeadlinePassed,
   isHttpUrl,
+  isReceptionNotOpen,
   reviewsNewestFirst,
   sendRequirements,
 } from './work-rules';
 
-function artifact(type: WorkArtifactDto['type'], version: number): WorkArtifactDto {
+function artifact(
+  type: WorkArtifactDto['type'],
+  version: number,
+  attempt = 1,
+  isFinal = false,
+): WorkArtifactDto {
   return {
     id: `${type}-${version}`,
     type,
     version,
+    attempt,
     fileUrl: null,
     linkUrl: `https://example.org/${type}/${version}`,
     uploadedAt: '2026-10-28T12:00:00Z',
+    isFinal,
   };
 }
 
 describe('artifactRows', () => {
-  it('marks only the highest version of each type as current', () => {
-    const rows = artifactRows([
-      artifact('Document', 1),
-      artifact('Video', 1),
-      artifact('Document', 2),
-    ]);
+  it('puts the current attempt first and marks its artifacts as current', () => {
+    const rows = artifactRows(
+      [
+        artifact('Document', 1, 1),
+        artifact('Video', 1, 1),
+        artifact('Poster', 1, 2),
+        artifact('Document', 2, 2),
+      ],
+      2,
+    );
 
-    expect(rows.map((row) => [row.type, row.version, row.current])).toEqual([
-      ['Document', 2, true],
-      ['Document', 1, false],
-      ['Video', 1, true],
+    expect(rows.map((row) => [row.type, row.version, row.attempt, row.current])).toEqual([
+      ['Document', 2, 2, true],
+      ['Poster', 1, 2, true],
+      ['Document', 1, 1, false],
+      ['Video', 1, 1, false],
+    ]);
+  });
+
+  it('keeps every version of the same attempt as current', () => {
+    const rows = artifactRows([artifact('Document', 1), artifact('Document', 2)], 1);
+    expect(rows.map((row) => [row.version, row.current])).toEqual([
+      [2, true],
+      [1, true],
     ]);
   });
 
   it('returns an empty list when there are no artifacts', () => {
-    expect(artifactRows([])).toEqual([]);
+    expect(artifactRows([], 1)).toEqual([]);
+  });
+});
+
+describe('attemptArtifactCount', () => {
+  it('counts the artifacts of the attempt without the final version', () => {
+    const artifacts = [
+      artifact('Document', 1, 1),
+      artifact('Document', 2, 2),
+      artifact('Poster', 1, 2),
+      artifact('Document', 3, 2, true),
+    ];
+    expect(attemptArtifactCount(artifacts, 2)).toBe(2);
+    expect(attemptArtifactCount(artifacts, 1)).toBe(1);
+    expect(attemptArtifactCount(artifacts, 3)).toBe(0);
   });
 });
 
 describe('reviewsNewestFirst', () => {
   it('orders reviews by attempt, newest first', () => {
     const reviews = reviewsNewestFirst([
-      { attempt: 1, result: 'Rejected', observations: 'a', resolvedAt: null },
+      { attempt: 1, result: 'SentBack', observations: 'a', resolvedAt: null },
       { attempt: 2, result: 'Admitted', observations: null, resolvedAt: null },
     ]);
     expect(reviews.map((review) => review.attempt)).toEqual([2, 1]);
+  });
+});
+
+describe('isReceptionNotOpen', () => {
+  const now = new Date('2026-10-30T12:00:00Z');
+
+  it('is true only before the Reception stage starts', () => {
+    expect(isReceptionNotOpen('2026-11-01T13:00:00Z', now)).toBe(true);
+    expect(isReceptionNotOpen('2026-10-30T12:00:00Z', now)).toBe(false);
+    expect(isReceptionNotOpen(null, now)).toBe(false);
+    expect(isReceptionNotOpen(undefined, now)).toBe(false);
   });
 });
 
@@ -168,7 +215,7 @@ describe('decisionError (HU-021)', () => {
     expect(decisionError('Approved', '')).toBeNull();
   });
 
-  it.each(['ApprovedWithChanges', 'Rejected'] as const)('requires feedback for %s', (decision) => {
+  it.each(['SendBack', 'Rejected'] as const)('requires feedback for %s', (decision) => {
     expect(decisionError(decision, '   ')).not.toBeNull();
     expect(decisionError(decision, 'Incluye la calibración de los sensores.')).toBeNull();
   });

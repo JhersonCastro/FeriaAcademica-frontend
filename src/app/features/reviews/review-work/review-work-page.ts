@@ -3,12 +3,14 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { apiErrorMessage } from '../../../core/api/api-error';
 import { AuthService } from '../../../core/auth/auth.service';
+import { isLive } from '../../../core/events/event-rules';
 import { AssignedWorkDto, ReviewDecision } from '../../../core/models/work';
 import {
   ARTIFACT_TYPE_LABELS,
   REVIEW_DECISIONS,
   REVIEW_DECISION_HINTS,
   REVIEW_DECISION_LABELS,
+  SEND_BACK_CLOSED_HINT,
   WORK_STATUS_CHIPS,
   WORK_STATUS_LABELS,
   artifactHref,
@@ -22,8 +24,8 @@ import { ReviewsService } from '../../../core/works/works.service';
 type ViewState = 'loading' | 'ready' | 'not-found' | 'decided' | 'error';
 
 /**
- * HU-021: the reviewer opens an assigned work and records the decision (approved, approved with
- * changes or rejected) with feedback for the participant.
+ * HU-021: the reviewer opens an assigned work and records the decision (approved, sent back for
+ * correction or rejected) with feedback for the participant.
  */
 @Component({
   selector: 'app-review-work-page',
@@ -46,16 +48,22 @@ export class ReviewWorkPage {
   protected readonly decisions = REVIEW_DECISIONS;
   protected readonly decisionLabels = REVIEW_DECISION_LABELS;
   protected readonly decisionHints = REVIEW_DECISION_HINTS;
+  protected readonly sendBackClosedHint = SEND_BACK_CLOSED_HINT;
 
   protected readonly state = signal<ViewState>('loading');
   protected readonly work = signal<AssignedWorkDto | null>(null);
-  protected readonly artifacts = computed(() => artifactRows(this.work()?.artifacts ?? []));
+  protected readonly artifacts = computed(() => {
+    const work = this.work();
+    return work ? artifactRows(work.artifacts, work.currentAttempt) : [];
+  });
   protected readonly errorMessage = signal<string | null>(null);
   /** An approved work: it can be consulted but there is no decision left to record. */
   protected readonly readOnly = signal(false);
   protected readonly hasFinalVersion = computed(() =>
     (this.work()?.artifacts ?? []).some((artifact) => artifact.isFinal),
   );
+  /** Only a published or ongoing fair takes reviews (the backend refuses them otherwise). */
+  protected readonly fairLive = computed(() => isLive(this.work()?.eventStatus));
 
   protected readonly decision = signal<ReviewDecision | null>(null);
   protected readonly feedback = signal('');
@@ -73,6 +81,11 @@ export class ReviewWorkPage {
 
   constructor() {
     this.load();
+  }
+
+  /** "Send back" is off once the reception stage ended: the author could no longer correct it. */
+  protected available(option: ReviewDecision): boolean {
+    return option !== 'SendBack' || (this.work()?.canSendBack ?? true);
   }
 
   protected onDecision(event: Event): void {

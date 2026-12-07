@@ -11,6 +11,7 @@ const FINAL: WorkArtifactDto = {
   id: 'a1',
   type: 'Document',
   version: 2,
+  attempt: 2,
   fileUrl: '/api/works/w1/files/f1',
   linkUrl: null,
   uploadedAt: '2026-11-19T12:00:00Z',
@@ -31,6 +32,7 @@ function work(overrides: Partial<AssignedWorkDto> = {}): AssignedWorkDto {
     rejectionCount: 1,
     maxRejections: 3,
     enqueuedAt: null,
+    canSendBack: true,
     artifacts: [FINAL],
     ...overrides,
   };
@@ -127,6 +129,43 @@ describe('Approved works of a reviewer', () => {
 
     expect(root.textContent).toContain('Guardar decisión');
     expect(root.textContent).not.toContain('Estado de la entrega');
+  });
+
+  it('sends a work back for correction with the SendBack decision', async () => {
+    const root = await openWork([work({ status: 'InReview' })], null);
+
+    const sendBack = root.querySelector<HTMLInputElement>('input[value="SendBack"]')!;
+    expect(sendBack.disabled).toBe(false);
+    sendBack.click();
+    const feedback = root.querySelector<HTMLTextAreaElement>('#review-feedback')!;
+    feedback.value = 'Falta la calibración de los sensores.';
+    feedback.dispatchEvent(new Event('input'));
+    harness.detectChanges();
+    root.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+
+    const request = http.expectOne('/api/reviews/w1/decision');
+    expect(request.request.body).toEqual({
+      decision: 'SendBack',
+      feedback: 'Falta la calibración de los sensores.',
+    });
+    request.flush(null);
+    harness.detectChanges();
+    expect(root.textContent).toContain('Decisión guardada: Devolver para corregir');
+  });
+
+  it('does not let a work be sent back once the reception stage ended', async () => {
+    const root = await openWork([work({ status: 'InReview', canSendBack: false })], null);
+
+    expect(root.querySelector<HTMLInputElement>('input[value="SendBack"]')!.disabled).toBe(true);
+    expect(root.querySelector<HTMLInputElement>('input[value="Approved"]')!.disabled).toBe(false);
+    expect(root.textContent).toContain('La recepción de trabajos ya cerró');
+  });
+
+  it('records no decision once the fair is no longer live', async () => {
+    const root = await openWork([work({ status: 'InReview', eventStatus: 'Closed' })], null);
+
+    expect(root.textContent).toContain('La feria ya no admite revisiones');
+    expect(root.textContent).not.toContain('Guardar decisión');
   });
 
   it('says the work is not in the reviewer lists when it is in neither', async () => {

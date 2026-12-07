@@ -154,7 +154,7 @@ export class EvaluationQuestionsPage {
             this.useSaved(evaluation);
             this.savedMessage.set(
               questions.length
-                ? 'Preguntas guardadas. Quienes asistan podrán responderlas cuando la feria se cierre.'
+                ? 'Preguntas guardadas. Quienes asistan podrán responderlas durante la etapa de evaluación.'
                 : 'Guardado: la feria quedó sin preguntas de evaluación.',
             );
           },

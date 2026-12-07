@@ -13,7 +13,9 @@ export interface EventSummary {
   id: string;
   institutionId: string;
   name: string;
+  /** `InProgress` is worked out by the backend while the Event stage is open. */
   status: EventStatus;
+  /** When the fair happens: the dates of the Event stage, else the span of all its stages. */
   startDate: string | null;
   endDate: string | null;
   /** Seats for registrations; `null` means unlimited. */
@@ -22,8 +24,12 @@ export interface EventSummary {
   registered: number;
   /** `null` when the event has no capacity. */
   availableSeats: number | null;
+  /** Start of the Reception stage: no work can be created before it. */
+  submissionOpensAt?: string | null;
   /** End of the Reception stage: no work can be created, attached or submitted after it. */
   submissionDeadline: string | null;
+  /** Why the super admin cancelled it; `null` unless it is `Cancelled`. */
+  cancellationReason?: string | null;
 }
 
 /** `GET /api/events/{id}/participations/me`: what a new work is created under. */
@@ -47,6 +53,7 @@ export type StageType =
   | 'Reception'
   | 'Admission'
   | 'Registration'
+  | 'Event'
   | 'Evaluation'
   | 'Results'
   | 'Publication';
@@ -63,11 +70,13 @@ export type StageStatus = 'Scheduled' | 'Open' | 'Closed';
 /** `GET /api/events/{id}/stages`: a stage of the fair's timeline (UTC instants, `null` if none). */
 export interface EventStageDto {
   type: StageType;
-  /** Position in the natural sequence of stages (1 = Configuration ... 9 = Publication). */
+  /** Position in the natural sequence of stages (1 = Configuration ... 10 = Publication). */
   order?: number;
   status: StageStatus;
   startDate: string | null;
   endDate: string | null;
+  /** Call, Nomination and Registration are optional; the rest are the minimum of a fair. */
+  isRequired?: boolean;
 }
 
 /** `POST /api/events` (super admin): the event is born in configuration. */
@@ -111,6 +120,16 @@ export class EventsService {
     return this.http.post<void>(`${this.eventUrl(eventId)}/close`, null);
   }
 
+  /** Super admin: cancels a fair that has not closed yet; the reason is required. */
+  cancel(eventId: string, reason: string): Observable<void> {
+    return this.http.post<void>(`${this.eventUrl(eventId)}/cancel`, { reason });
+  }
+
+  /** Super admin: archives a closed fair. */
+  archive(eventId: string): Observable<void> {
+    return this.http.post<void>(`${this.eventUrl(eventId)}/archive`, null);
+  }
+
   /** Super admin: `null` removes the limit; it cannot go below the people already registered. */
   setCapacity(eventId: string, capacity: number | null): Observable<void> {
     return this.http.put<void>(`${this.eventUrl(eventId)}/capacity`, { capacity });
@@ -121,6 +140,17 @@ export class EventsService {
     return this.http.put<void>(`${this.eventUrl(eventId)}/stages/${type}`, schedule);
   }
 
+  /**
+   * Super admin: several stages at once (the ones not sent stay as they are). The rules between
+   * stages are checked once all are applied, so moving stages that depend on each other works.
+   */
+  scheduleStages(
+    eventId: string,
+    stages: readonly ({ type: StageType } & StageSchedule)[],
+  ): Observable<void> {
+    return this.http.put<void>(`${this.eventUrl(eventId)}/stages`, { stages });
+  }
+
   /** Super admin (T-13): the stages in the fair's timeline, in date order. Removed ones are not listed. */
   stages(eventId: string): Observable<EventStageDto[]> {
     return this.http.get<EventStageDto[]>(`${this.eventUrl(eventId)}/stages`);
@@ -128,7 +158,7 @@ export class EventsService {
 
   /**
    * Super admin: takes a stage out of the timeline (it keeps no dates; scheduling it again puts it
-   * back). A published fair keeps at least one active stage.
+   * back). Once the fair is published its required stages cannot be removed.
    */
   removeStage(eventId: string, type: StageType): Observable<void> {
     return this.http.delete<void>(`${this.eventUrl(eventId)}/stages/${type}`);

@@ -67,6 +67,11 @@
         </div>
       </div>
 
+      @if (!invitable()) {
+        <div class="alert alert--warning alert--compact" role="status">
+          <p>Esta feria ya terminó o fue cancelada: no admite más invitaciones.</p>
+        </div>
+      }
       @if (errorMessage(); as message) {
         <div class="alert alert--danger alert--compact" role="alert">
           <p>{{ message }}</p>
@@ -74,7 +79,7 @@
       }
 
       <div class="actions">
-        <button class="btn btn--primary" type="submit" [disabled]="sending()">
+        <button class="btn btn--primary" type="submit" [disabled]="sending() || !invitable()">
           {{ sending() ? 'Enviando…' : 'Enviar invitación' }}
         </button>
       </div>
