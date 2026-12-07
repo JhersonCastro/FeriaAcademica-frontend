@@ -91,7 +91,6 @@ const TRANSLATIONS: ReadonlyArray<[pattern: string | RegExp, text: string]> = [
     /An event in state \w+ cannot be published\./,
     'Solo una feria en configuración se puede publicar.',
   ],
-  ['At least one stage must be active.', 'Programa al menos una etapa antes de publicar la feria.'],
   // Required stages (backend PR #38).
   [
     /The event cannot be published without its required stages: [^.]*\./,
@@ -134,7 +133,6 @@ const TRANSLATIONS: ReadonlyArray<[pattern: string | RegExp, text: string]> = [
     /The stages of an event in state \w+ cannot be rescheduled\./,
     'Las etapas de una feria cerrada o cancelada ya no se pueden cambiar.',
   ],
-  [/The \w+ stage is disabled and cannot be scheduled\./, 'Esa etapa está desactivada.'],
   ['A stage must end after it starts.', 'La etapa debe terminar después de empezar.'],
   [/The \w+ stage appears more than once\./, 'Una etapa aparece dos veces en los cambios.'],
   // The rules between stages (`AcademicEvent.EnsureValidTimeline`), e.g. "Call.end must be on or
@@ -258,10 +256,6 @@ const TRANSLATIONS: ReadonlyArray<[pattern: string | RegExp, text: string]> = [
     'Solo puedes entregar la versión final cuando el trabajo esté aprobado.',
   ],
   ['The final version was already submitted.', 'La versión final ya fue entregada.'],
-  [
-    'The final version needs the file, its name and its size.',
-    'Adjunta el archivo de la versión final.',
-  ],
   ['The report content is required.', 'Escribe el contenido del informe.'],
   ['The report is empty.', 'Escribe el contenido del informe.'],
   ['The report is too large.', 'El informe es demasiado grande. Reduce el tamaño de las imágenes.'],

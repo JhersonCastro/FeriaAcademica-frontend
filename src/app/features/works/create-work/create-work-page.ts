@@ -118,8 +118,7 @@ export class CreateWorkPage {
   protected create(): void {
     this.submitted.set(true);
     const participation = this.participation();
-    const reviewer = this.reviewer();
-    if (this.form.invalid || !participation || !reviewer || !this.canCreate()) {
+    if (this.form.invalid || !participation || !this.canCreate()) {
       this.form.markAllAsTouched();
       return;
     }
@@ -129,7 +128,6 @@ export class CreateWorkPage {
     this.works
       .create({
         participationId: participation.id,
-        professorId: reviewer.id,
         title: title.trim(),
         summary: summary.trim() || null,
       })

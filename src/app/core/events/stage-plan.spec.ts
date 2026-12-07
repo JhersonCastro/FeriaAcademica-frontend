@@ -244,6 +244,19 @@ describe('stage timeline (HU-006)', () => {
       ).toEqual([]);
     });
 
+    it('compares the "same day" rules by the day in Colombia, not by the day in UTC', () => {
+      const sameDayBreaks = (admissionStart: [string, string]) =>
+        ruleBreaks([
+          stage('Reception', ['2026-11-01', '08:00'], ['2026-11-20', '23:59']),
+          stage('Admission', admissionStart, ['2026-11-25', '18:00']),
+        ]).filter((broken) => broken.rule.relation === 'sameDay');
+
+      // 22:00 in Colombia is 03:00 UTC of the next day, yet both stages start on 1 November there.
+      expect(sameDayBreaks(['2026-11-01', '22:00'])).toEqual([]);
+      // 23:00 on 31 October is already 1 November in UTC, but it is another day in Colombia.
+      expect(sameDayBreaks(['2026-10-31', '23:00'])).toHaveLength(1);
+    });
+
     it('applies the draft of the stage being edited to the timeline', () => {
       const late = {
         startDate: '2026-11-21',

@@ -31,7 +31,8 @@ export class EvaluateListPage {
       .pending()
       .subscribe({
         next: (events) => {
-          this.events.set(events.filter((event) => event.works.length));
+          // A fair without works stays on the list: it says why there is nothing to evaluate yet.
+          this.events.set(events);
           this.loading.set(false);
         },
         error: (error: unknown) => {
