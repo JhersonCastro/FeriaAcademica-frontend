@@ -28,9 +28,16 @@
   <div class="card state">
     <span class="diamond" aria-hidden="true"></span>
     <p>
-      No tienes trabajos por evaluar. Aparecen aquí mientras está abierta la etapa de evaluación de
-      una feria a la que asististe y que tiene preguntas de evaluación.
+      No tienes trabajos por evaluar. Una feria aparece aquí cuando se cumplen estas tres cosas:
     </p>
+    <ul class="conditions">
+      <li>Asististe: te registraron al entrar con tu código QR.</li>
+      <li>
+        Su etapa de evaluación está abierta (si la feria no tiene fechas de evaluación, cuando la
+        feria ya cerró).
+      </li>
+      <li>La feria tiene preguntas de evaluación.</li>
+    </ul>
   </div>
 } @else {
   @for (event of events(); track event.eventId) {
@@ -47,65 +54,75 @@
         <p class="text-small text-muted">Puedes evaluar hasta el {{ formatDate(endsAt) }}</p>
       }
 
-      <div class="progress">
-        <p class="progress__label">
-          Evaluaste <strong>{{ evaluatedCount(event.works) }}</strong> de
-          <strong>{{ event.works.length }}</strong> trabajos
-        </p>
-        <div
-          class="gauge"
-          role="meter"
-          aria-label="Trabajos evaluados"
-          aria-valuemin="0"
-          [attr.aria-valuemax]="event.works.length"
-          [attr.aria-valuenow]="evaluatedCount(event.works)"
-        >
-          <span class="gauge__fill" [style.width.%]="percent(event)"></span>
+      @if (!event.works.length) {
+        <div class="state">
+          <span class="diamond" aria-hidden="true"></span>
+          <p>
+            Todavía no hay trabajos de otras personas para evaluar en esta feria. Aparecen aquí
+            cuando los profesores aprueban trabajos que no son tuyos.
+          </p>
         </div>
-      </div>
+      } @else {
+        <div class="progress">
+          <p class="progress__label">
+            Evaluaste <strong>{{ evaluatedCount(event.works) }}</strong> de
+            <strong>{{ event.works.length }}</strong> trabajos
+          </p>
+          <div
+            class="gauge"
+            role="meter"
+            aria-label="Trabajos evaluados"
+            aria-valuemin="0"
+            [attr.aria-valuemax]="event.works.length"
+            [attr.aria-valuenow]="evaluatedCount(event.works)"
+          >
+            <span class="gauge__fill" [style.width.%]="percent(event)"></span>
+          </div>
+        </div>
 
-      <div class="table-wrap">
-        <table class="table table--stack">
-          <thead>
-            <tr>
-              <th scope="col">Trabajo</th>
-              <th scope="col">Estado</th>
-              <th scope="col"><span class="visually-hidden">Acción</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (work of event.works; track work.workId) {
+        <div class="table-wrap">
+          <table class="table table--stack">
+            <thead>
               <tr>
-                <td>
-                  <a class="table__link" [routerLink]="['/evaluate', event.eventId, work.workId]">
-                    {{ work.title }}
-                  </a>
-                  @if (work.summary) {
-                    <span class="table__secondary summary">{{ work.summary }}</span>
-                  }
-                </td>
-                <td data-label="Estado">
-                  @if (work.answered) {
-                    <span class="chip chip--success">Evaluado</span>
-                  } @else {
-                    <span class="chip chip--neutral">Sin evaluar</span>
-                  }
-                </td>
-                <td>
-                  <a
-                    class="btn"
-                    [class.btn--primary]="!work.answered"
-                    [class.btn--secondary]="work.answered"
-                    [routerLink]="['/evaluate', event.eventId, work.workId]"
-                  >
-                    {{ work.answered ? 'Cambiar respuestas' : 'Evaluar' }}
-                  </a>
-                </td>
+                <th scope="col">Trabajo</th>
+                <th scope="col">Estado</th>
+                <th scope="col"><span class="visually-hidden">Acción</span></th>
               </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              @for (work of event.works; track work.workId) {
+                <tr>
+                  <td>
+                    <a class="table__link" [routerLink]="['/evaluate', event.eventId, work.workId]">
+                      {{ work.title }}
+                    </a>
+                    @if (work.summary) {
+                      <span class="table__secondary summary">{{ work.summary }}</span>
+                    }
+                  </td>
+                  <td data-label="Estado">
+                    @if (work.answered) {
+                      <span class="chip chip--success">Evaluado</span>
+                    } @else {
+                      <span class="chip chip--neutral">Sin evaluar</span>
+                    }
+                  </td>
+                  <td>
+                    <a
+                      class="btn"
+                      [class.btn--primary]="!work.answered"
+                      [class.btn--secondary]="work.answered"
+                      [routerLink]="['/evaluate', event.eventId, work.workId]"
+                    >
+                      {{ work.answered ? 'Cambiar respuestas' : 'Evaluar' }}
+                    </a>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
     </section>
   }
 }

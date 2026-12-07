@@ -8,6 +8,9 @@ export interface RegistrationDto {
   status: RegistrationStatus;
   /** First check-in, or `null` while the person has not entered. */
   enteredAt: string | null;
+  /** Who the registration is for, as the backend prints it on the QR card. */
+  fullName: string;
+  email: string;
 }
 
 /** One person registered for an event, as staff see it in the turnout list. */

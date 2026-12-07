@@ -37,3 +37,19 @@
   overflow: hidden;
   max-width: 60ch;
 }
+
+/* The three things a fair needs to show up here. */
+.conditions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 62ch;
+  margin: 12px auto 0;
+  padding-left: 20px;
+  text-align: left;
+}
+
+/* The decorative rhombus sits above the centred text instead of at the left edge. */
+.state .diamond {
+  margin-inline: auto;
+}
