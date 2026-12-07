@@ -242,6 +242,14 @@ export const routes: Routes = [
               ),
           },
           {
+            path: ':eventId/dashboard',
+            title: 'Dashboard de la feria',
+            loadComponent: () =>
+              import('./features/dashboard/event-dashboard/event-dashboard-page').then(
+                (m) => m.EventDashboardPage,
+              ),
+          },
+          {
             path: ':eventId/certificate',
             title: 'Plantilla del certificado',
             loadComponent: () =>

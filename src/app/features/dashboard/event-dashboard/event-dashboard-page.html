@@ -1,0 +1,238 @@
+<nav class="breadcrumb" aria-label="Ruta">
+  <a routerLink="/admin/events">Ferias</a>
+  <span aria-hidden="true">/</span>
+  <a [routerLink]="['/admin/events', eventId]">{{ data()?.eventName ?? 'Feria' }}</a>
+  <span aria-hidden="true">/</span>
+  <span aria-current="page">Dashboard</span>
+</nav>
+
+<header class="page-header">
+  <div class="page-header__text">
+    <h1 class="title-1">Dashboard de la feria</h1>
+    @if (data(); as dashboard) {
+      <p class="text-muted">
+        {{ dashboard.eventName }} · Actualizado el {{ formatDate(dashboard.generatedAt) }}
+      </p>
+    }
+  </div>
+  @if (state() === 'ready') {
+    <button class="btn btn--secondary" type="button" [disabled]="refreshing()" (click)="refresh()">
+      {{ refreshing() ? 'Actualizando…' : 'Actualizar cifras' }}
+    </button>
+  }
+</header>
+
+@switch (state()) {
+  @case ('loading') {
+    <p class="text-muted" role="status">Calculando las cifras de la feria…</p>
+  }
+  @case ('error') {
+    <div class="alert alert--danger" role="alert">
+      <div class="alert__body">
+        <p class="alert__title">No pudimos cargar el dashboard</p>
+        <p>{{ loadError() }}</p>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn btn--secondary" type="button" (click)="refresh()">Reintentar</button>
+      <a class="btn btn--text" routerLink="/admin/events">Volver a Ferias</a>
+    </div>
+  }
+  @case ('ready') {
+    @if (data(); as dashboard) {
+      @if (refreshError(); as message) {
+        <div class="alert alert--danger" role="alert">
+          <div class="alert__body">
+            <p class="alert__title">No se pudieron actualizar las cifras</p>
+            <p>{{ message }} Se muestran las anteriores.</p>
+          </div>
+        </div>
+      }
+
+      <section class="kpis" aria-label="Cifras de la feria">
+        <article class="card kpi">
+          <h2 class="kpi__label">Inscritos</h2>
+          <p class="kpi__value">{{ dashboard.registered }}</p>
+        </article>
+
+        <article class="card kpi">
+          <h2 class="kpi__label">Asistieron</h2>
+          <p class="kpi__value">{{ dashboard.attended }}</p>
+          @if (attendanceShare(); as percent) {
+            <div
+              class="gauge"
+              role="meter"
+              aria-label="Asistencia sobre inscritos"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              [attr.aria-valuenow]="percent"
+            >
+              <span class="gauge__fill" [style.width.%]="percent"></span>
+            </div>
+            <p class="text-small text-muted">{{ percent }} % de asistencia</p>
+          } @else if (dashboard.registered > 0) {
+            <p class="text-small text-muted">0 % de asistencia</p>
+          } @else {
+            <p class="text-small text-muted">Todavía no hay inscritos</p>
+          }
+        </article>
+
+        <article class="card kpi">
+          <h2 class="kpi__label">Certificados generados</h2>
+          <p class="kpi__value">{{ dashboard.certificates.total }}</p>
+          <div class="chip-list">
+            <span class="chip chip--info"
+              >Asistencia · {{ dashboard.certificates.attendance }}</span
+            >
+            <span class="chip chip--success"
+              >Participación · {{ dashboard.certificates.participation }}</span
+            >
+            <span class="chip chip--neutral"
+              >Reconocimiento · {{ dashboard.certificates.recognition }}</span
+            >
+          </div>
+        </article>
+      </section>
+
+      <section class="card" aria-labelledby="ranking-title">
+        <h2 class="title-2" id="ranking-title">Ranking de trabajos</h2>
+        <p class="text-small text-muted">
+          Nota final = 70 % jurado + 30 % asistentes, en escala de 1 a 10. Si falta una de las dos
+          partes, cuenta solo la otra. Entre paréntesis, cuántas personas calificaron.
+        </p>
+
+        @if (rows().length) {
+          <div class="table-wrap">
+            <table class="table table--stack">
+              <thead>
+                <tr>
+                  <th scope="col">Puesto</th>
+                  <th scope="col">Trabajo</th>
+                  <th scope="col">Autor</th>
+                  <th scope="col">Jurado</th>
+                  <th scope="col">Asistentes</th>
+                  <th scope="col">Final</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of rows(); track row.workId) {
+                  <tr>
+                    <td data-label="Puesto" class="num">{{ row.position }}</td>
+                    <td>{{ row.title }}</td>
+                    <td data-label="Autor">{{ row.authorName }}</td>
+                    <td data-label="Jurado" class="num">{{ row.jury }}</td>
+                    <td data-label="Asistentes" class="num">{{ row.attendees }}</td>
+                    <td data-label="Final" class="num">
+                      @if (row.final; as final) {
+                        <strong>{{ final }}</strong>
+                      } @else {
+                        <span class="chip chip--neutral">Sin calificar</span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <div class="state">
+            <span class="diamond" aria-hidden="true"></span>
+            <p>Todavía no hay trabajos aprobados en esta feria.</p>
+          </div>
+        }
+      </section>
+
+      <section class="card" aria-labelledby="answers-title">
+        <h2 class="title-2" id="answers-title">Respuestas de la evaluación</h2>
+        <p class="text-small text-muted">
+          Resumen de lo que respondieron los asistentes. Las respuestas abiertas son anónimas.
+        </p>
+
+        @if (cards().length) {
+          <div class="questions">
+            @for (card of cards(); track card.question.id) {
+              <article class="question">
+                <span class="chip chip--info">{{ card.kind }}</span>
+                <h3 class="question__text">{{ card.question.text }}</h3>
+
+                @if (card.question.type === 'Text') {
+                  @if (card.texts.length) {
+                    <ul class="texts">
+                      @for (text of card.preview; track $index) {
+                        <li>«{{ text }}»</li>
+                      }
+                    </ul>
+                    @if (card.texts.length > card.preview.length) {
+                      <div class="actions">
+                        <button
+                          class="btn btn--secondary btn--sm"
+                          type="button"
+                          (click)="readAll(card)"
+                        >
+                          Mostrar todo ({{ card.texts.length }})
+                        </button>
+                      </div>
+                    }
+                  } @else {
+                    <p class="text-small text-muted">Todavía no hay respuestas.</p>
+                  }
+                } @else {
+                  <ul class="bars">
+                    @for (bar of card.bars; track bar.label) {
+                      <li class="bar-row">
+                        <span class="bar-row__label">{{ bar.label }}</span>
+                        <span class="bar" aria-hidden="true">
+                          <span
+                            class="bar__fill"
+                            [class.bar__fill--yes]="bar.label === 'Sí'"
+                            [class.bar__fill--no]="bar.label === 'No'"
+                            [style.width.%]="bar.percent"
+                          ></span>
+                        </span>
+                        <span class="bar-row__count">{{ bar.count }}</span>
+                      </li>
+                    }
+                  </ul>
+                  <p class="text-small text-muted">{{ responsesText(card.question.answers) }}</p>
+                }
+              </article>
+            }
+          </div>
+        } @else {
+          <div class="state">
+            <span class="diamond" aria-hidden="true"></span>
+            <p>
+              Esta feria no tiene preguntas de evaluación.
+              <a class="table__link" [routerLink]="['/events', eventId, 'evaluation']"
+                >Defínelas aquí.</a
+              >
+            </p>
+          </div>
+        }
+      </section>
+    }
+  }
+}
+
+<dialog
+  class="dialog dialog--wide"
+  #answersDialog
+  aria-labelledby="answers-dialog-title"
+  (cancel)="$event.preventDefault(); closeAnswers()"
+>
+  @if (reading(); as card) {
+    <h2 class="dialog__title" id="answers-dialog-title">{{ card.question.text }}</h2>
+    <div class="chip-list">
+      <span class="chip chip--info">{{ responsesText(card.texts.length) }}</span>
+      <span class="chip chip--neutral">Anónimas</span>
+    </div>
+    <ul class="texts texts--all">
+      @for (text of card.texts; track $index) {
+        <li>«{{ text }}»</li>
+      }
+    </ul>
+    <div class="dialog__actions">
+      <button class="btn btn--secondary" type="button" (click)="closeAnswers()">Cerrar</button>
+    </div>
+  }
+</dialog>

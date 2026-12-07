@@ -1,7 +1,7 @@
 import { Component, ElementRef, computed, effect, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { filter } from 'rxjs';
+import { filter, map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { ActiveEventStore } from '../../core/events/active-event.store';
 import { EVENT_ROLE_LABELS, roleLabel } from '../../core/models/labels';
@@ -66,6 +66,31 @@ export class AppShell {
     return event?.roles.includes('Teacher')
       ? ['/events', event.eventId, 'invitations', 'new']
       : null;
+  });
+
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((event) => event instanceof NavigationEnd),
+      map(() => this.router.url),
+    ),
+    { initialValue: this.router.url },
+  );
+
+  /**
+   * On the dashboard of any fair, not only the active one. "Ferias" is also under `/admin/events`,
+   * so it has to step aside there or both links would look current.
+   */
+  protected readonly onDashboard = computed(() =>
+    /^\/admin\/events\/[^/?#]+\/dashboard(?:[/?#]|$)/.test(this.url()),
+  );
+  protected readonly onEvents = computed(
+    () => this.url().startsWith('/admin/events') && !this.onDashboard(),
+  );
+
+  /** HU-063: the coordinator's dashboard of the active fair. */
+  protected readonly dashboardLink = computed(() => {
+    const event = this.activeEvents.activeEvent();
+    return this.isCoordinator() && event ? ['/admin/events', event.eventId, 'dashboard'] : null;
   });
 
   /** HU-024: where the jury of the active event scores the approved works. */

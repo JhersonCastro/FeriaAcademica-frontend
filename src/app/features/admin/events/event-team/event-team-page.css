@@ -72,37 +72,3 @@
   color: var(--color-text-muted);
   font-size: 13px;
 }
-
-/* Confirmation to take somebody out of the team. */
-.dialog {
-  width: min(520px, calc(100vw - 32px));
-  padding: 28px;
-  border: 0;
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  color: var(--color-text);
-}
-
-.dialog::backdrop {
-  background: rgb(15 32 65 / 55%);
-}
-
-.dialog__title {
-  margin: 0 0 12px;
-  font: 600 24px/1.2 var(--font-display);
-}
-
-.dialog p {
-  margin: 0 0 16px;
-}
-
-.dialog .alert {
-  margin-bottom: 16px;
-}
-
-.dialog__actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 12px;
-}
