@@ -54,7 +54,7 @@ const TRANSLATIONS: ReadonlyArray<[pattern: string | RegExp, text: string]> = [
   // Team of a fair (coordinator): global role and the roles that can be taken out.
   [
     'Coordinator is a global role: it is not assigned per event.',
-    'El coordinador es un rol global: lo nombra el súper admin y no se asigna por feria.',
+    'El coordinador es un rol global: lo nombra el administrador y no se asigna por feria.',
   ],
   [
     'Only the Teacher and Jury roles can be removed.',
@@ -186,7 +186,7 @@ const TRANSLATIONS: ReadonlyArray<[pattern: string | RegExp, text: string]> = [
   ['The Registration stage is over.', 'Las inscripciones de esta feria ya cerraron.'],
   [
     'A super admin cannot register as an attendee or get an attendance QR.',
-    'El súper admin no puede inscribirse como asistente ni tener QR de ingreso.',
+    'El administrador no puede inscribirse como asistente ni tener QR de ingreso.',
   ],
   // Works and reviews.
   ['Work not found.', 'No encontramos el trabajo.'],

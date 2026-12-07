@@ -33,7 +33,8 @@ export const ROLE_FILTERS: readonly UserRoleFilter[] = [
   ...EVENT_ROLES,
 ];
 
-const SUPER_ADMIN_LABEL = 'Súper admin';
+/** The global role `SuperAdmin` of the API is called "Administrador" on screen. */
+const SUPER_ADMIN_LABEL = 'Administrador';
 
 /** Spanish label for a global or event role name as returned by the API. */
 export function roleLabel(role: string): string {

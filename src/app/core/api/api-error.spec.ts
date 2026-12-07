@@ -99,6 +99,15 @@ describe('apiErrorMessage', () => {
     expect(translateApiMessage('The event has no evaluation.')).toContain('no tiene preguntas');
   });
 
+  it('calls the platform administrator "administrador" in the messages about that role', () => {
+    expect(translateApiMessage('Coordinator is a global role: it is not assigned per event.')).toBe(
+      'El coordinador es un rol global: lo nombra el administrador y no se asigna por feria.',
+    );
+    expect(
+      translateApiMessage('A super admin cannot register as an attendee or get an attendance QR.'),
+    ).toBe('El administrador no puede inscribirse como asistente ni tener QR de ingreso.');
+  });
+
   it('says there were too many attempts for a 429, whatever the body', () => {
     const tooMany = new HttpErrorResponse({ status: 429 });
 
