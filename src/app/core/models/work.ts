@@ -61,9 +61,9 @@ export interface WorkArtifactDto {
   uploadedAt: string;
   /** Marks the definitive document of an approved work. Only `GET /api/works/{id}` sends it. */
   isFinal?: boolean;
-  /** Original name of an uploaded file. The backend does not store it yet (see docs/pendiente-back-nombre-del-archivo.md). */
+  /** Original name of an uploaded file; `null` for links and for files uploaded before the backend kept it. */
   fileName?: string | null;
-  /** Size in bytes of an uploaded file. Not stored by the backend yet either. */
+  /** Size in bytes of an uploaded file; `null` like the name. */
   sizeBytes?: number | null;
 }
 

@@ -74,7 +74,7 @@ const TRANSLATIONS: ReadonlyArray<[pattern: string | RegExp, text: string]> = [
     'Solo una feria en configuración se puede publicar.',
   ],
   ['At least one stage must be active.', 'Programa al menos una etapa antes de publicar la feria.'],
-  // Required stages (asked of the backend in docs/pendiente-back-etapas-obligatorias.md).
+  // Required stages (backend PR #38).
   [
     /The event cannot be published without its required stages: [^.]*\./,
     'Para publicar la feria, programa con fechas todas sus etapas obligatorias.',
@@ -87,7 +87,7 @@ const TRANSLATIONS: ReadonlyArray<[pattern: string | RegExp, text: string]> = [
     /An event in state \w+ cannot be closed\./,
     'Solo una feria publicada o en curso se puede cerrar.',
   ],
-  // Cancel and archive (asked in docs/pendientes-back.md, point A6).
+  // Cancel and archive (asked of the backend; not there yet).
   [
     /An event in state \w+ cannot be cancelled\./,
     'Solo una feria en configuración, publicada o en curso se puede cancelar.',
@@ -98,7 +98,7 @@ const TRANSLATIONS: ReadonlyArray<[pattern: string | RegExp, text: string]> = [
     'El motivo puede tener hasta $1 caracteres.',
   ],
   ['Only a closed event can be archived.', 'Solo una feria cerrada se puede archivar.'],
-  // What a fair that is not live refuses (point A1 of the same document).
+  // What a fair that is not live refuses (also asked of the backend).
   [
     /An event in state \w+ does not accept works\./,
     'En su estado actual, esta feria no recibe trabajos ni cambios en ellos.',

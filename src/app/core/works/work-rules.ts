@@ -116,8 +116,8 @@ export function attemptArtifactCount(
 
 /**
  * What an artifact is called in the list: the original file name when the backend sends it, the
- * host of a link, or `null` when an uploaded file arrives without a name (the backend does not
- * store it yet, see docs/pendiente-back-nombre-del-archivo.md).
+ * host of a link, or `null` when an uploaded file arrives without a name (files uploaded before
+ * the backend kept it).
  */
 export function artifactName(
   artifact: Pick<WorkArtifactDto, 'fileName' | 'linkUrl'>,
