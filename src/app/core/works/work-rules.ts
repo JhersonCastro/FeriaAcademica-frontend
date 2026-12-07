@@ -1,4 +1,5 @@
 import { environment } from '../../../environments/environment';
+import type { EventStatus } from '../events/events.service';
 import {
   ArtifactTypeName,
   ReviewDecision,
@@ -206,6 +207,15 @@ export function canSubmitFinalVersion(
   artifacts: readonly Pick<WorkArtifactDto, 'isFinal'>[],
 ): boolean {
   return (status === 'Admitted' || status === 'Evaluated') && !artifacts.some((a) => a.isFinal);
+}
+
+/**
+ * A cancelled or archived fair no longer takes the final version. A closed one still does: the
+ * participation certificate needs it and is only handed out after closing
+ * (`AcademicEvent.EnsureAcceptsFinalVersion`). Without the status, the backend decides.
+ */
+export function fairAcceptsFinalVersion(status: EventStatus | undefined): boolean {
+  return status !== 'Cancelled' && status !== 'Archived';
 }
 
 /** A draft can be withdrawn at any time: that cancels the work (`Work.Withdraw`). */

@@ -30,6 +30,18 @@
       <p>No tienes trabajos pendientes de revisión.</p>
     </div>
   } @else if (works().length) {
+    @for (fair of overFairs(); track fair.eventId) {
+      <div class="alert alert--warning" role="status">
+        <div class="alert__body">
+          <p class="alert__title">La etapa de admisión de {{ fair.eventName }} terminó</p>
+          <p>
+            Desde el {{ formatDate(fair.endsAt) }} ya no se pueden abrir ni decidir sus revisiones.
+            El coordinador puede ampliar la etapa.
+          </p>
+        </div>
+      </div>
+    }
+
     <div class="table-wrap">
       <table class="table table--stack">
         <thead>
@@ -43,13 +55,17 @@
         </thead>
         <tbody>
           @for (work of works(); track work.id) {
+            @let admission = admissionOf(work);
             <tr>
               <td data-label="N.º">{{ queuePositionOf(work) ?? '—' }}</td>
               <td>
                 <a class="table__link" [routerLink]="['/reviews', work.id]">{{ work.title }}</a>
                 <span class="table__secondary"
-                  >{{ work.eventName }} · Intento {{ work.currentAttempt }}</span
-                >
+                  >{{ work.eventName }} · Intento {{ work.currentAttempt }}
+                  @if (admission.endsAt && !admission.over) {
+                    · Se puede revisar hasta el {{ formatDate(admission.endsAt) }}
+                  }
+                </span>
               </td>
               <td data-label="Estado">
                 <span class="chip" [class]="statusChips[work.status]">{{
@@ -60,9 +76,20 @@
                 {{ work.enqueuedAt ? (work.enqueuedAt | date: 'd MMM y, h:mm a') : '—' }}
               </td>
               <td>
-                <a class="btn btn--secondary" [routerLink]="['/reviews', work.id]">
-                  {{ work.status === 'InReview' ? 'Continuar revisión' : 'Revisar' }}
-                </a>
+                @if (admission.over) {
+                  <button
+                    class="btn btn--secondary"
+                    type="button"
+                    disabled
+                    title="La etapa de admisión terminó: ya no se puede revisar"
+                  >
+                    {{ work.status === 'InReview' ? 'Continuar revisión' : 'Revisar' }}
+                  </button>
+                } @else {
+                  <a class="btn btn--secondary" [routerLink]="['/reviews', work.id]">
+                    {{ work.status === 'InReview' ? 'Continuar revisión' : 'Revisar' }}
+                  </a>
+                }
               </td>
             </tr>
           }

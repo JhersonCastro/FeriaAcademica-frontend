@@ -1,6 +1,7 @@
 import { STAGE_TYPES } from '../models/labels';
 import { EventStageDto } from './events.service';
 import {
+  admissionEnd,
   brokenStages,
   currentStage,
   draftFromStage,
@@ -11,10 +12,11 @@ import {
   formatLongStageDate,
   formatStageDate,
   formatStageDateNumeric,
+  hasPassed,
   isRequiredStage,
   isoToZone,
   missingRequiredStages,
-  registrationClosedReason,
+  registrationBlock,
   ruleBreakText,
   ruleBreaks,
   sortStages,
@@ -318,23 +320,66 @@ describe('stage timeline (HU-006)', () => {
     });
   });
 
+  describe('the Admission stage and the reviews', () => {
+    const at = (date: string, time: string) => new Date(bogota(date, time)).getTime();
+    const admission = stage('Admission', ['2026-11-01', '08:00'], ['2026-11-25', '18:00']);
+
+    it('is the end of the Admission stage', () => {
+      expect(admissionEnd([...timeline, admission])).toBe(bogota('2026-11-25', '18:00'));
+    });
+
+    it('is nothing without that stage, with a stage without dates or with a disabled one', () => {
+      expect(admissionEnd(timeline)).toBeNull();
+      expect(admissionEnd([stage('Admission', null, null)])).toBeNull();
+      expect(admissionEnd([{ ...admission, status: 'Disabled' }])).toBeNull();
+    });
+
+    it('has passed from the end instant on', () => {
+      const end = bogota('2026-11-25', '18:00');
+      expect(hasPassed(end, at('2026-11-25', '17:59'))).toBe(false);
+      expect(hasPassed(end, at('2026-11-25', '18:00'))).toBe(true);
+      expect(hasPassed(end, at('2026-12-01', '09:00'))).toBe(true);
+      expect(hasPassed(null, at('2026-12-01', '09:00'))).toBe(false);
+    });
+  });
+
   describe('registrations (Mi QR)', () => {
     const at = (date: string, time: string) => new Date(bogota(date, time)).getTime();
     const registration = stage('Registration', ['2026-11-01', '08:00'], ['2026-11-20', '18:00']);
 
-    it('are open until the Registration stage ends, also before it starts', () => {
-      expect(registrationClosedReason([registration], at('2026-10-01', '08:00'))).toBeNull();
-      expect(registrationClosedReason([registration], at('2026-11-20', '17:59'))).toBeNull();
-      expect(registrationClosedReason([registration], at('2026-11-20', '18:00'))).toBe(
-        'Las inscripciones de esta feria cerraron el 20 nov 2026 · 6:00 p. m.',
+    it('are open from the start of the Registration stage until its end', () => {
+      expect(registrationBlock([registration], at('2026-11-01', '08:00'))).toBeNull();
+      expect(registrationBlock([registration], at('2026-11-10', '12:00'))).toBeNull();
+      expect(registrationBlock([registration], at('2026-11-20', '17:59'))).toBeNull();
+    });
+
+    it('are not open yet before the stage starts, and say from when', () => {
+      expect(registrationBlock([registration], at('2026-10-01', '08:00'))).toEqual({
+        title: 'Las inscripciones aún no abren',
+        text: 'Podrás inscribirte desde el 1 nov 2026 · 8:00 a. m.',
+      });
+      expect(registrationBlock([registration], at('2026-11-01', '07:59'))).not.toBeNull();
+    });
+
+    it('are closed once the stage ends, the end instant included', () => {
+      expect(registrationBlock([registration], at('2026-11-20', '18:00'))).toEqual({
+        title: 'Inscripciones cerradas',
+        text: 'Las inscripciones de esta feria cerraron el 20 nov 2026 · 6:00 p. m.',
+      });
+      expect(registrationBlock([registration], at('2026-12-31', '12:00'))?.title).toBe(
+        'Inscripciones cerradas',
       );
     });
 
     it('need the Registration stage', () => {
-      expect(registrationClosedReason(timeline, Date.now())).toBe(
-        'Esta feria no tiene la etapa «Inscripciones», así que no admite inscripciones de asistentes.',
-      );
-      expect(registrationClosedReason([stage('Registration', null, null)], Date.now())).toBeNull();
+      expect(registrationBlock(timeline, Date.now())).toEqual({
+        title: 'Inscripciones cerradas',
+        text: 'Esta feria no tiene la etapa «Inscripciones», así que no admite inscripciones de asistentes.',
+      });
+    });
+
+    it('set no limit while the Registration stage has no dates', () => {
+      expect(registrationBlock([stage('Registration', null, null)], Date.now())).toBeNull();
     });
   });
 

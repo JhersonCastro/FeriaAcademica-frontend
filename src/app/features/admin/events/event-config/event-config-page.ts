@@ -68,7 +68,8 @@ const BLINK_MS = 1300;
 const ACTION_NOTICES: Record<EventAction, string> = {
   publish:
     'La feria quedó publicada. Acepta inscripciones si tiene la etapa «Inscripciones», hasta que esa etapa termine.',
-  close: 'La feria quedó cerrada: se habilitan los certificados y se detienen las inscripciones.',
+  close:
+    'La feria quedó cerrada: se habilitan los certificados y se detienen las inscripciones y la evaluación.',
   cancel: 'La feria quedó cancelada.',
   archive: 'La feria quedó archivada.',
 };
@@ -82,7 +83,7 @@ const ACTION_CONFIRMATIONS: Record<EventAction, { title: string; text: string; b
   },
   close: {
     title: '¿Cerrar esta feria?',
-    text: 'Esta acción no se puede deshacer: se detienen las inscripciones y se habilitan los certificados.',
+    text: 'Esta acción no se puede deshacer: se detienen las inscripciones, se habilitan los certificados y termina la evaluación: asistentes y jurado ya no podrán calificar, aunque la etapa de evaluación tenga fechas pendientes.',
     button: 'Sí, cerrar',
   },
   cancel: {

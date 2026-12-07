@@ -116,7 +116,7 @@ export class EventsService {
     return this.http.post<void>(`${this.eventUrl(eventId)}/publish`, null);
   }
 
-  /** Coordinator: ends the event; certificates become available and registrations stop. */
+  /** Coordinator: ends the event; certificates become available and registrations and the evaluation stop. */
   close(eventId: string): Observable<void> {
     return this.http.post<void>(`${this.eventUrl(eventId)}/close`, null);
   }

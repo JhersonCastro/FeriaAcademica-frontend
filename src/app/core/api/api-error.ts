@@ -182,6 +182,15 @@ const TRANSLATIONS: ReadonlyArray<[pattern: string | RegExp, text: string]> = [
     'Esta feria no tiene la etapa «Inscripciones», así que no admite inscripciones de asistentes.',
   ],
   ['The Registration stage is over.', 'Las inscripciones de esta feria ya cerraron.'],
+  ['The Registration stage has not started yet.', 'Las inscripciones todavía no abren.'],
+  [
+    'The admission stage is over.',
+    'La etapa de admisión terminó: ya no se pueden abrir ni decidir revisiones.',
+  ],
+  [
+    /An event in state \w+ does not accept the final version\./,
+    'Esta feria ya no recibe la versión final.',
+  ],
   [
     'A super admin cannot register as an attendee or get an attendance QR.',
     'El administrador no puede inscribirse como asistente ni tener QR de ingreso.',

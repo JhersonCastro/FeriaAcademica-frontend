@@ -165,6 +165,8 @@
             <p>Quedó admitido en {{ work.eventName }}.</p>
             @if (finalDelivered()) {
               <p>Ya entregaste la versión final.</p>
+            } @else if (finalClosed()) {
+              <p>Esta feria ya no recibe la versión final.</p>
             }
           </div>
         </div>

@@ -29,6 +29,7 @@ import {
   canReturnToDraft,
   canSubmitFinalVersion,
   canWithdraw,
+  fairAcceptsFinalVersion,
   fileError,
   queuePositionOf,
   fileSizeLabel,
@@ -153,7 +154,20 @@ export class WorkDetailPage {
   /** HU-030: approved and still without its final version. */
   protected readonly finalizable = computed(() => {
     const work = this.work();
-    return work !== null && canSubmitFinalVersion(work.status, work.artifacts);
+    return (
+      work !== null &&
+      canSubmitFinalVersion(work.status, work.artifacts) &&
+      fairAcceptsFinalVersion(work.eventStatus)
+    );
+  });
+  /** Approved and still without it, but the fair (cancelled or archived) no longer takes it. */
+  protected readonly finalClosed = computed(() => {
+    const work = this.work();
+    return (
+      work !== null &&
+      canSubmitFinalVersion(work.status, work.artifacts) &&
+      !fairAcceptsFinalVersion(work.eventStatus)
+    );
   });
   protected readonly finalDelivered = computed(
     () => this.work()?.artifacts.some((artifact) => artifact.isFinal) ?? false,

@@ -256,6 +256,38 @@ describe('EventConfigPage', () => {
     expect(button(root, 'Cancelar feria')).toBeUndefined();
   });
 
+  describe('closing a fair', () => {
+    const published: EventSummary = { ...EVENT, status: 'Published' };
+    const text = (root: HTMLElement) => (root.textContent ?? '').replace(/\s+/g, ' ');
+
+    it('says before asking that closing also ends the evaluation', async () => {
+      const root = await open([], published);
+
+      expect(text(root)).toContain('Al cerrarla se detienen las inscripciones y la evaluación');
+      click(root, 'Cerrar feria');
+
+      expect(text(root)).toContain('¿Cerrar esta feria?');
+      expect(text(root)).toContain('Esta acción no se puede deshacer');
+      expect(text(root)).toContain(
+        'termina la evaluación: asistentes y jurado ya no podrán calificar, aunque la etapa de evaluación tenga fechas pendientes.',
+      );
+    });
+
+    it('closes only after confirming, and the notice repeats that the evaluation stops', async () => {
+      const root = await open([], published);
+
+      click(root, 'Cerrar feria');
+      http.expectNone('/api/events/e1/close');
+      click(root, 'Sí, cerrar');
+      http.expectOne('/api/events/e1/close').flush(null);
+      http.expectOne('/api/events').flush([{ ...published, status: 'Closed' }]);
+      harness.detectChanges();
+
+      expect(text(root)).toContain('La feria quedó cerrada');
+      expect(text(root)).toContain('se detienen las inscripciones y la evaluación');
+    });
+  });
+
   it('archives a closed fair', async () => {
     const root = await open([], { ...EVENT, status: 'Closed' });
 
