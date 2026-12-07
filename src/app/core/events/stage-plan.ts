@@ -186,20 +186,56 @@ export function currentStage(stages: readonly EventStageDto[], now: number): Cur
 }
 
 /**
- * Why attendees cannot register for the fair now, or `null` when they can: the fair must have the
- * (optional) Registration stage and it must not have ended (`AcademicEvent.EnsureRegistrationOpen`).
+ * When the Admission stage ends, or `null` when it has no end date: from then on the teachers can
+ * neither open a review nor decide it (`AcademicEvent.EnsureAcceptsReviews`); the coordinator can
+ * extend the stage. A disabled stage does not count.
  */
-export function registrationClosedReason(
-  stages: readonly Pick<EventStageDto, 'type' | 'endDate'>[],
-  now: number,
+export function admissionEnd(
+  stages: readonly (Pick<EventStageDto, 'type' | 'endDate'> & { status?: string })[],
 ): string | null {
+  const stage = stages.find((item) => item.type === 'Admission' && item.status !== 'Disabled');
+  return stage?.endDate ?? null;
+}
+
+/** True once the instant `iso` has been reached (it is not "over" at `iso` itself minus a moment). */
+export function hasPassed(iso: string | null, now: number): boolean {
+  return iso !== null && now >= new Date(iso).getTime();
+}
+
+/** Why attendees cannot register now: a title for the notice and the explanation under it. */
+export interface RegistrationBlock {
+  title: string;
+  text: string;
+}
+
+/**
+ * Why attendees cannot register for the fair now, or `null` when they can: the fair must have the
+ * (optional) Registration stage and be inside it, from its start until its end
+ * (`AcademicEvent.EnsureRegistrationOpen`). A stage without dates sets no limit.
+ */
+export function registrationBlock(
+  stages: readonly Pick<EventStageDto, 'type' | 'startDate' | 'endDate'>[],
+  now: number,
+): RegistrationBlock | null {
   const stage = stages.find((item) => item.type === 'Registration');
   if (!stage) {
-    return 'Esta feria no tiene la etapa «Inscripciones», así que no admite inscripciones de asistentes.';
+    return {
+      title: 'Inscripciones cerradas',
+      text: 'Esta feria no tiene la etapa «Inscripciones», así que no admite inscripciones de asistentes.',
+    };
+  }
+  // No final period in the dates below: they already end with the one of "a. m." or "p. m.".
+  if (stage.startDate && now < new Date(stage.startDate).getTime()) {
+    return {
+      title: 'Las inscripciones aún no abren',
+      text: `Podrás inscribirte desde el ${formatStageDate(stage.startDate)}`,
+    };
   }
   if (stage.endDate && now >= new Date(stage.endDate).getTime()) {
-    // No final period: the date already ends with the one of "p. m.".
-    return `Las inscripciones de esta feria cerraron el ${formatStageDate(stage.endDate)}`;
+    return {
+      title: 'Inscripciones cerradas',
+      text: `Las inscripciones de esta feria cerraron el ${formatStageDate(stage.endDate)}`,
+    };
   }
   return null;
 }

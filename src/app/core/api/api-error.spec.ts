@@ -99,6 +99,24 @@ describe('apiErrorMessage', () => {
     expect(translateApiMessage('The event has no evaluation.')).toContain('no tiene preguntas');
   });
 
+  it('translates the state and date rules of the backend (admission, registration, final version)', () => {
+    const rules: Record<string, string> = {
+      'The admission stage is over.':
+        'La etapa de admisión terminó: ya no se pueden abrir ni decidir revisiones.',
+      'The Registration stage has not started yet.': 'Las inscripciones todavía no abren.',
+      'The Registration stage is over.': 'Las inscripciones de esta feria ya cerraron.',
+      'An event in state Cancelled does not accept the final version.':
+        'Esta feria ya no recibe la versión final.',
+      'An event in state Archived does not accept the final version.':
+        'Esta feria ya no recibe la versión final.',
+      'An event in state Closed does not accept invitations.':
+        'En su estado actual, esta feria ya no admite invitaciones.',
+    };
+    for (const [detail, text] of Object.entries(rules)) {
+      expect(translateApiMessage(detail), detail).toBe(text);
+    }
+  });
+
   it('calls the platform administrator "administrador" in the messages about that role', () => {
     expect(translateApiMessage('Coordinator is a global role: it is not assigned per event.')).toBe(
       'El coordinador es un rol global: lo nombra el administrador y no se asigna por feria.',

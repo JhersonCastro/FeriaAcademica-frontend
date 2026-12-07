@@ -67,11 +67,11 @@
           <p>Como administrador no puedes inscribirte como asistente ni tener QR.</p>
         </div>
       </div>
-    } @else if (registrationClosed() && state() === 'not-registered') {
+    } @else if (registrationNotice(); as block) {
       <div class="alert alert--warning" role="status">
         <div class="alert__body">
-          <p class="alert__title">Inscripciones cerradas</p>
-          <p>{{ registrationClosed() }}</p>
+          <p class="alert__title">{{ block.title }}</p>
+          <p>{{ block.text }}</p>
         </div>
       </div>
     } @else if (full() && state() === 'not-registered') {

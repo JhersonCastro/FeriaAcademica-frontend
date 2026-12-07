@@ -98,6 +98,36 @@ describe('WorkDetailPage actions', () => {
     expect(button(approved, 'Entregar versión final')).toBeDefined();
   });
 
+  it.each(['Cancelled', 'Archived'] as const)(
+    'hides the delivery in a %s fair and says it no longer takes the final version',
+    async (eventStatus) => {
+      const root = await open(work({ status: 'Admitted', artifacts: [LINK], eventStatus }));
+
+      expect(root.textContent).not.toContain('Entregar la versión final');
+      expect(button(root, 'Entregar versión final')).toBeUndefined();
+      expect(root.textContent).toContain('Esta feria ya no recibe la versión final.');
+    },
+  );
+
+  it.each(['Published', 'InProgress', 'Closed'] as const)(
+    'still offers the delivery in a %s fair: the participation certificate needs it',
+    async (eventStatus) => {
+      const root = await open(work({ status: 'Admitted', artifacts: [LINK], eventStatus }));
+
+      expect(button(root, 'Entregar versión final')).toBeDefined();
+      expect(root.textContent).not.toContain('Esta feria ya no recibe la versión final.');
+    },
+  );
+
+  it('does not say the fair refuses the final version when it was already delivered', async () => {
+    const root = await open(
+      work({ status: 'Admitted', artifacts: [LINK, FINAL], eventStatus: 'Archived' }),
+    );
+
+    expect(root.textContent).toContain('Ya entregaste la versión final.');
+    expect(root.textContent).not.toContain('Esta feria ya no recibe la versión final.');
+  });
+
   it('does not offer it again once it was delivered, and says so', async () => {
     const root = await open(work({ status: 'Admitted', artifacts: [LINK, FINAL] }));
 

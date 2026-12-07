@@ -4,6 +4,8 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { apiErrorMessage } from '../../../core/api/api-error';
 import { AuthService } from '../../../core/auth/auth.service';
 import { isLive } from '../../../core/events/event-rules';
+import { EventsService } from '../../../core/events/events.service';
+import { admissionEnd, formatStageDate, hasPassed } from '../../../core/events/stage-plan';
 import { AssignedWorkDto, ReviewDecision } from '../../../core/models/work';
 import {
   ARTIFACT_TYPE_LABELS,
@@ -35,6 +37,7 @@ type ViewState = 'loading' | 'ready' | 'not-found' | 'decided' | 'error';
 })
 export class ReviewWorkPage {
   private readonly reviews = inject(ReviewsService);
+  private readonly eventsApi = inject(EventsService);
   private readonly workId = inject(ActivatedRoute).snapshot.paramMap.get('workId') ?? '';
 
   protected readonly user = inject(AuthService).user;
@@ -64,6 +67,11 @@ export class ReviewWorkPage {
   );
   /** Only a published or ongoing fair takes reviews (the backend refuses them otherwise). */
   protected readonly fairLive = computed(() => isLive(this.work()?.eventStatus));
+  /** When the fair's Admission stage ends, or `null` if it has no end date or could not be read. */
+  protected readonly admissionEndsAt = signal<string | null>(null);
+  /** After that moment the backend neither opens a review nor decides it. */
+  protected readonly admissionOver = computed(() => hasPassed(this.admissionEndsAt(), Date.now()));
+  protected readonly formatDate = formatStageDate;
 
   protected readonly decision = signal<ReviewDecision | null>(null);
   protected readonly feedback = signal('');
@@ -146,6 +154,7 @@ export class ReviewWorkPage {
           this.readOnly.set(false);
           this.work.set(work);
           this.state.set('ready');
+          this.loadAdmission(work.eventId);
         } else {
           this.loadApproved();
         }
@@ -154,6 +163,14 @@ export class ReviewWorkPage {
         this.errorMessage.set(apiErrorMessage(error));
         this.state.set('error');
       },
+    });
+  }
+
+  /** If the stages cannot be read the page does not say anything and the backend has the last word. */
+  private loadAdmission(eventId: string): void {
+    this.eventsApi.stages(eventId).subscribe({
+      next: (stages) => this.admissionEndsAt.set(admissionEnd(stages)),
+      error: () => this.admissionEndsAt.set(null),
     });
   }
 

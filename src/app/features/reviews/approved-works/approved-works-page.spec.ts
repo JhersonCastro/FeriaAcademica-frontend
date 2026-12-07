@@ -73,6 +73,11 @@ describe('Approved works of a reviewer', () => {
     harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/reviews/w1', ReviewWorkPage);
     http.expectOne('/api/reviews/assigned').flush(assigned);
+    // A work found among the pending ones also asks for the stages of its fair (Admission end).
+    const pending = assigned.find((item) => item.id === 'w1');
+    if (pending) {
+      http.expectOne(`/api/events/${pending.eventId}/stages`).flush([]);
+    }
     if (approved) {
       http.expectOne('/api/reviews/approved').flush(approved);
     }

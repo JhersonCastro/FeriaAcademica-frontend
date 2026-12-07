@@ -148,6 +148,12 @@
         } @else {
           <section class="card" aria-labelledby="review-decision-title">
             <h2 class="title-2" id="review-decision-title">Decisión</h2>
+            @if (admissionEndsAt() && !admissionOver() && fairLive()) {
+              <p class="text-small text-muted">
+                Puedes abrir y decidir esta revisión hasta el
+                {{ formatDate(admissionEndsAt()!) }}, cuando termina la etapa de admisión.
+              </p>
+            }
 
             @if (errorMessage(); as message) {
               <div class="alert alert--danger alert--compact" role="alert">
@@ -161,6 +167,19 @@
                   <p class="alert__title">La feria ya no admite revisiones</p>
                   <p>
                     En su estado actual no se puede abrir la revisión ni registrar una decisión.
+                  </p>
+                </div>
+              </div>
+              <div class="actions">
+                <a class="btn btn--secondary" routerLink="/reviews">Volver a la bandeja</a>
+              </div>
+            } @else if (admissionOver()) {
+              <div class="alert alert--warning" role="status">
+                <div class="alert__body">
+                  <p class="alert__title">La etapa de admisión terminó</p>
+                  <p>
+                    Desde el {{ formatDate(admissionEndsAt()!) }} ya no se puede abrir la revisión
+                    ni registrar una decisión. El coordinador puede ampliar la etapa.
                   </p>
                 </div>
               </div>

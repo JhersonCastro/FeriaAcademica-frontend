@@ -13,7 +13,7 @@ import {
   EventsService,
   OPEN_EVENT_STATUSES,
 } from '../../../core/events/events.service';
-import { registrationClosedReason } from '../../../core/events/stage-plan';
+import { RegistrationBlock, registrationBlock } from '../../../core/events/stage-plan';
 import { RegistrationDto } from '../../../core/models/attendance';
 
 type ViewState = 'loading' | 'no-events' | 'not-registered' | 'registered' | 'error';
@@ -52,7 +52,11 @@ export class MyQrPage {
   protected readonly seats = computed(() => seatsLabel(this.selectedEvent()));
   protected readonly full = computed(() => isEventFull(this.selectedEvent()));
   /** Why the selected fair does not take registrations now (its Registration stage), or `null`. */
-  protected readonly registrationClosed = signal<string | null>(null);
+  protected readonly registrationClosed = signal<RegistrationBlock | null>(null);
+  /** The notice about it, only for a person who is not registered yet. */
+  protected readonly registrationNotice = computed(() =>
+    this.state() === 'not-registered' ? this.registrationClosed() : null,
+  );
 
   protected readonly state = signal<ViewState>('loading');
   protected readonly registration = signal<RegistrationDto | null>(null);
@@ -146,7 +150,7 @@ export class MyQrPage {
     this.registrationClosed.set(null);
     this.stagesLoading?.unsubscribe();
     this.stagesLoading = this.eventsApi.stages(eventId).subscribe({
-      next: (stages) => this.registrationClosed.set(registrationClosedReason(stages, Date.now())),
+      next: (stages) => this.registrationClosed.set(registrationBlock(stages, Date.now())),
       error: () => this.registrationClosed.set(null),
     });
 
