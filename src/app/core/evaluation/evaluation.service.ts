@@ -19,7 +19,7 @@ export class EvaluationService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = `${environment.apiBaseUrl}/api`;
 
-  /** Super admin, coordinator or teacher of the fair. A fair without questions answers `[]`. */
+  /** Coordinator or teacher of the fair. A fair without questions answers `[]`. */
   get(eventId: string): Observable<EventEvaluationDto> {
     return this.http.get<EventEvaluationDto>(this.evaluationUrl(eventId));
   }

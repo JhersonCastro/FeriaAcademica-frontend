@@ -1,0 +1,108 @@
+/* "HU-009 · Equipo de la feria": the team on the left, the form to add people on the right. */
+
+.team-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .team-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.results li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.result {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.result:hover {
+  background: var(--color-bg);
+}
+
+.result:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.result--selected,
+.result--selected:hover {
+  background: var(--color-support-light);
+}
+
+.result__name {
+  font-weight: 600;
+}
+
+.result--selected .result__name {
+  color: var(--color-support);
+}
+
+.result__email {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+/* Confirmation to take somebody out of the team. */
+.dialog {
+  width: min(520px, calc(100vw - 32px));
+  padding: 28px;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.dialog::backdrop {
+  background: rgb(15 32 65 / 55%);
+}
+
+.dialog__title {
+  margin: 0 0 12px;
+  font: 600 24px/1.2 var(--font-display);
+}
+
+.dialog p {
+  margin: 0 0 16px;
+}
+
+.dialog .alert {
+  margin-bottom: 16px;
+}
+
+.dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+}

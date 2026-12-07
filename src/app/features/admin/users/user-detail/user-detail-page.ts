@@ -1,15 +1,11 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { catchError, of, switchMap } from 'rxjs';
+import { switchMap } from 'rxjs';
 import { apiErrorMessage } from '../../../../core/api/api-error';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { groupRolesByEvent } from '../../../../core/events/active-event.store';
-import { EventsService } from '../../../../core/events/events.service';
-import { EVENT_ROLES } from '../../../../core/models/labels';
-import { EventRole, UserDto, UserStatus } from '../../../../core/models/user';
+import { UserDto, UserStatus } from '../../../../core/models/user';
 import { UsersService } from '../../../../core/users/users.service';
 import { RoleLabelPipe } from '../../../../shared/ui/role-label.pipe';
 import { StatusChip } from '../../../../shared/ui/status-chip/status-chip';
@@ -30,7 +26,7 @@ const STATUS_NOTICES: Record<UserStatus, string> = {
 
 @Component({
   selector: 'app-user-detail-page',
-  imports: [ReactiveFormsModule, RouterLink, DatePipe, RoleLabelPipe, StatusChip],
+  imports: [RouterLink, DatePipe, RoleLabelPipe, StatusChip],
   templateUrl: './user-detail-page.html',
   host: { class: 'page-content' },
 })
@@ -40,7 +36,6 @@ export class UserDetailPage {
   private readonly snapshot = inject(ActivatedRoute).snapshot;
   private readonly userId = this.snapshot.paramMap.get('id') ?? '';
 
-  protected readonly eventRoleOptions = EVENT_ROLES;
   protected readonly user = signal<UserDto | null>(null);
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);
@@ -55,28 +50,9 @@ export class UserDetailPage {
   protected readonly isSelf = computed(() => this.auth.user()?.id === this.user()?.id);
   protected readonly events = computed(() => groupRolesByEvent(this.user()?.eventRoles ?? []));
 
-  protected readonly eventsUnavailable = signal(false);
-  /** Every event, to choose where the role is assigned. */
-  protected readonly allEvents = toSignal(
-    inject(EventsService)
-      .list()
-      .pipe(
-        catchError(() => {
-          this.eventsUnavailable.set(true);
-          return of([]);
-        }),
-      ),
-    { initialValue: [] },
-  );
-
-  protected readonly roleForm = inject(NonNullableFormBuilder).group({
-    eventId: ['', Validators.required],
-    role: ['' as EventRole | '', Validators.required],
-  });
-  protected readonly roleSubmitted = signal(false);
-  protected readonly assigning = signal(false);
-  protected readonly roleError = signal<string | null>(null);
-  protected readonly roleAssigned = signal(false);
+  protected readonly changingCoordinator = signal(false);
+  /** First name, for the notice about the session that closes. */
+  protected readonly firstName = computed(() => this.user()?.fullName.split(/\s+/)[0] ?? '');
 
   constructor() {
     this.users.get(this.userId).subscribe({
@@ -89,11 +65,6 @@ export class UserDetailPage {
         this.loading.set(false);
       },
     });
-  }
-
-  protected showRoleError(name: 'eventId' | 'role'): boolean {
-    const control = this.roleForm.controls[name];
-    return control.invalid && (control.touched || this.roleSubmitted());
   }
 
   /** Deactivating asks for confirmation first; activating does not. */
@@ -128,33 +99,34 @@ export class UserDetailPage {
       });
   }
 
-  protected assignRole(): void {
-    this.roleSubmitted.set(true);
-    this.roleAssigned.set(false);
-    if (this.roleForm.invalid) {
+  /**
+   * Names or removes the global coordinator. The backend closes that person's open sessions within
+   * a minute, so they must sign in again to see the change.
+   */
+  protected setCoordinator(isCoordinator: boolean): void {
+    const user = this.user();
+    if (!user || this.changingCoordinator()) {
       return;
     }
-
-    const { eventId, role } = this.roleForm.getRawValue();
-    this.assigning.set(true);
-    this.roleError.set(null);
+    this.changingCoordinator.set(true);
+    this.actionError.set(null);
+    this.notice.set(null);
     this.users
-      .assignEventRole(eventId.trim(), { userId: this.userId, role: role as EventRole })
-      .pipe(switchMap(() => this.users.get(this.userId)))
+      .setCoordinator(user.id, isCoordinator)
+      .pipe(switchMap(() => this.users.get(user.id)))
       .subscribe({
-        next: (user) => {
-          this.user.set(user);
-          this.assigning.set(false);
-          this.roleSubmitted.set(false);
-          this.roleAssigned.set(true);
-          this.roleForm.reset();
-          if (this.isSelf()) {
-            this.auth.refreshUser().subscribe();
-          }
+        next: (updated) => {
+          this.user.set(updated);
+          this.changingCoordinator.set(false);
+          this.notice.set(
+            updated.isCoordinator
+              ? `${updated.fullName} ahora es coordinador. Debe volver a iniciar sesión para verlo.`
+              : `${updated.fullName} ya no es coordinador. Debe volver a iniciar sesión para verlo.`,
+          );
         },
         error: (error: unknown) => {
-          this.assigning.set(false);
-          this.roleError.set(apiErrorMessage(error));
+          this.changingCoordinator.set(false);
+          this.actionError.set(apiErrorMessage(error));
         },
       });
   }

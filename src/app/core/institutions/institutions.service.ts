@@ -28,7 +28,7 @@ export class InstitutionsService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${environment.apiBaseUrl}/api/institutions`;
 
-  /** Super admin: every institution, active or not, ordered by name. */
+  /** Super admin or coordinator: every institution, active or not, ordered by name. */
   list(): Observable<InstitutionDto[]> {
     return this.http.get<InstitutionDto[]>(this.baseUrl);
   }

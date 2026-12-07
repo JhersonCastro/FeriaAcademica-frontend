@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { apiErrorMessage } from '../../../core/api/api-error';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -9,6 +9,7 @@ import {
   REVIEW_RESULT_LABELS,
   WORK_STATUS_CHIPS,
   WORK_STATUS_LABELS,
+  queuePositionOf,
 } from '../../../core/works/work-rules';
 import { WorksService } from '../../../core/works/works.service';
 
@@ -27,8 +28,13 @@ export class MyWorksPage {
   protected readonly statusChips = WORK_STATUS_CHIPS;
   protected readonly resultLabels = REVIEW_RESULT_LABELS;
   protected readonly resultChips = REVIEW_RESULT_CHIPS;
+  protected readonly queuePositionOf = queuePositionOf;
 
   protected readonly works = signal<MyWorkDto[]>([]);
+  /** Some work is waiting for its reviewer: the note about the order of the queue applies. */
+  protected readonly anyWaiting = computed(() =>
+    this.works().some((work) => work.status === 'Submitted'),
+  );
   protected readonly loading = signal(true);
   protected readonly errorMessage = signal<string | null>(null);
 

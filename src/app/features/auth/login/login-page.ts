@@ -22,6 +22,10 @@ const NOTICES: Record<string, Notice> = {
     tone: 'success',
     text: 'Tu contraseña se restableció. Ya puedes iniciar sesión.',
   },
+  'account-created': {
+    tone: 'success',
+    text: 'Creaste tu cuenta. Inicia sesión para continuar; un profesor debe invitarte para participar en una feria.',
+  },
   'invitation-accepted': {
     tone: 'success',
     text: 'Creaste tu cuenta y aceptaste la invitación. Inicia sesión para continuar.',

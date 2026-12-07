@@ -82,10 +82,13 @@
                 @if (user.isSuperAdmin) {
                   <span class="chip chip--warning">{{ 'SuperAdmin' | roleLabel }}</span>
                 }
+                @if (user.isCoordinator) {
+                  <span class="chip chip--info">{{ 'Coordinator' | roleLabel }}</span>
+                }
                 @for (role of eventRoles(user); track role) {
                   <span class="chip chip--info">{{ role | roleLabel }}</span>
                 } @empty {
-                  @if (!user.isSuperAdmin) {
+                  @if (!user.isSuperAdmin && !user.isCoordinator) {
                     <span class="text-muted">Sin roles</span>
                   }
                 }

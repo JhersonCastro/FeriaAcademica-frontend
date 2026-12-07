@@ -3,6 +3,7 @@ import {
   anyEventRoleGuard,
   attendanceStaffGuard,
   authGuard,
+  coordinatorGuard,
   evaluationEditorGuard,
   eventRoleGuard,
   guestGuard,
@@ -73,6 +74,13 @@ export const routes: Routes = [
         title: 'Invitar a la feria',
         canActivate: [eventRoleGuard('Teacher')],
         loadComponent: () => import('./features/events/invite/invite-page').then((m) => m.InvitePage),
+      },
+      {
+        path: 'events/:eventId/jury',
+        title: 'Calificar trabajos',
+        canActivate: [eventRoleGuard('Jury')],
+        loadComponent: () =>
+          import('./features/jury/jury-works/jury-works-page').then((m) => m.JuryWorksPage),
       },
       {
         path: 'works',
@@ -207,7 +215,7 @@ export const routes: Routes = [
       },
       {
         path: 'admin/events',
-        canActivate: [superAdminGuard],
+        canActivate: [coordinatorGuard],
         children: [
           {
             path: '',
@@ -226,6 +234,22 @@ export const routes: Routes = [
               ),
           },
           {
+            path: ':eventId/team',
+            title: 'Equipo de la feria',
+            loadComponent: () =>
+              import('./features/admin/events/event-team/event-team-page').then(
+                (m) => m.EventTeamPage,
+              ),
+          },
+          {
+            path: ':eventId/certificate',
+            title: 'Plantilla del certificado',
+            loadComponent: () =>
+              import('./features/admin/events/certificate-template/certificate-template-page').then(
+                (m) => m.CertificateTemplatePage,
+              ),
+          },
+          {
             path: ':eventId',
             title: 'Configurar feria',
             loadComponent: () =>
@@ -238,7 +262,7 @@ export const routes: Routes = [
       {
         path: 'admin/report',
         title: 'Informe del evento',
-        canActivate: [superAdminGuard],
+        canActivate: [coordinatorGuard],
         loadComponent: () =>
           import('./features/reports/event-report/event-report-page').then(
             (m) => m.EventReportPage,
@@ -287,6 +311,13 @@ export const routes: Routes = [
         title: 'Inicio de sesión',
         canActivate: [guestGuard],
         loadComponent: () => import('./features/auth/login/login-page').then((m) => m.LoginPage),
+      },
+      {
+        path: 'register',
+        title: 'Crear cuenta',
+        canActivate: [guestGuard],
+        loadComponent: () =>
+          import('./features/auth/register/register-page').then((m) => m.RegisterPage),
       },
       {
         path: 'forgot-password',

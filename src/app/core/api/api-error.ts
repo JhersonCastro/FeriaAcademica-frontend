@@ -51,6 +51,24 @@ const TRANSLATIONS: ReadonlyArray<[pattern: string | RegExp, text: string]> = [
     /The user already has the \w+ role in this event\./,
     'El usuario ya tiene ese rol en esta feria.',
   ],
+  // Team of a fair (coordinator): global role and the roles that can be taken out.
+  [
+    'Coordinator is a global role: it is not assigned per event.',
+    'El coordinador es un rol global: lo nombra el súper admin y no se asigna por feria.',
+  ],
+  [
+    'Only the Teacher and Jury roles can be removed.',
+    'Solo se pueden quitar los roles de profesor y de jurado.',
+  ],
+  [
+    'This teacher has students or works to review and cannot be removed.',
+    'Este profesor tiene estudiantes o trabajos por revisar y no se puede quitar.',
+  ],
+  [
+    'This jury member has already scored works and cannot be removed.',
+    'Este jurado ya calificó trabajos y no se puede quitar.',
+  ],
+  ['The user does not have that role in this event.', 'Esa persona no tiene ese rol en la feria.'],
   [
     'Sign in with the invited account to accept this invitation.',
     'Inicia sesión con la cuenta invitada para aceptar esta invitación.',
@@ -149,8 +167,8 @@ const TRANSLATIONS: ReadonlyArray<[pattern: string | RegExp, text: string]> = [
     'Esta feria no está abierta a inscripciones ni asistencia en este momento.',
   ],
   [
-    'Only the super admin or a coordinator or teacher of the event can take attendance.',
-    'Solo el súper admin o un coordinador o profesor de la feria puede tomar asistencia.',
+    'Only a coordinator or teacher of the event can see its registrations and take attendance.',
+    'Solo un coordinador o un profesor de la feria puede ver las inscripciones y tomar asistencia.',
   ],
   ['QR token is required.', 'El QR leído no tiene contenido.'],
   [
@@ -324,6 +342,45 @@ const TRANSLATIONS: ReadonlyArray<[pattern: string | RegExp, text: string]> = [
     'The answer does not match the question type.',
     'Una respuesta no corresponde al tipo de su pregunta.',
   ],
+  // Jury scoring (HU-024). "The evaluation stage is not open." and "You cannot evaluate your own
+  // work." are shared with the attendees' evaluation, above.
+  ['The score is required.', 'Elige una calificación.'],
+  ['The score must be between 1 and 10.', 'La calificación va de 1 a 10.'],
+  [
+    'Only a jury member of the event can score its works.',
+    'Solo el jurado de la feria puede calificar sus trabajos.',
+  ],
+  ['This work cannot be evaluated.', 'Este trabajo no se puede calificar.'],
+  ['You cannot score a work you reviewed.', 'No puedes calificar un trabajo que revisaste.'],
+  // Certificate template (HU-062); `certificate-template-rules.ts` gives the same text before sending.
+  ['The certificate title is required.', 'El título del certificado es obligatorio.'],
+  ['The certificate body is required.', 'El texto del certificado es obligatorio.'],
+  [
+    /The certificate title can have at most (\d+) characters\./,
+    'El título del certificado puede tener hasta $1 caracteres.',
+  ],
+  [
+    /The certificate body can have at most (\d+) characters\./,
+    'El texto del certificado puede tener hasta $1 caracteres.',
+  ],
+  [
+    /The certificate signer name can have at most (\d+) characters\./,
+    'El nombre del firmante puede tener hasta $1 caracteres.',
+  ],
+  [
+    /The certificate signer role can have at most (\d+) characters\./,
+    'El cargo del firmante puede tener hasta $1 caracteres.',
+  ],
+  [
+    /The placeholder (\{[^{}]*\}) is not known\./,
+    'El marcador $1 no es válido. Usa {nombre}, {feria}, {tipo} o {fecha}.',
+  ],
+  ['Send at least one stage.', 'Agrega al menos una etapa para guardar el cronograma.'],
+  ['A title is required.', 'El título del trabajo es obligatorio.'],
+  [
+    'The event has no evaluation.',
+    'Esta feria todavía no tiene preguntas de evaluación, así que no hay nada que responder.',
+  ],
 ];
 
 const DEFAULT_MESSAGE = 'No pudimos completar la solicitud. Intenta de nuevo.';
@@ -344,6 +401,11 @@ export function apiErrorDetail(error: unknown): string | null {
   return typeof body?.detail === 'string' && body.detail ? body.detail : null;
 }
 
+/** 429: the backend limits open sign-up to 10 accounts per hour from the same network. */
+export function isRateLimited(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status === 429;
+}
+
 export function isApiMessage(error: unknown, message: string): boolean {
   return apiErrorDetail(error)?.startsWith(message) ?? false;
 }
@@ -362,6 +424,9 @@ export function apiErrorMessage(error: unknown, fallback = DEFAULT_MESSAGE): str
   }
   if (error.status === 0) {
     return 'No hay conexión con el servidor. Verifica tu red e intenta de nuevo.';
+  }
+  if (error.status === 429) {
+    return 'Hiciste demasiados intentos desde esta red. Intenta de nuevo más tarde.';
   }
 
   const detail = apiErrorDetail(error);

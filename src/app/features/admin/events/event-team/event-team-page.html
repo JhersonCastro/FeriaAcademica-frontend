@@ -1,0 +1,260 @@
+<nav class="breadcrumb" aria-label="Ruta">
+  <a routerLink="/admin/events">Ferias</a>
+  <span aria-hidden="true">/</span>
+  <a [routerLink]="['/admin/events', eventId]">{{ event()?.name ?? 'Feria' }}</a>
+  <span aria-hidden="true">/</span>
+  <span aria-current="page">Equipo</span>
+</nav>
+
+<header class="page-header">
+  <div class="page-header__text">
+    <h1 class="title-1">Equipo de la feria</h1>
+    <p class="text-muted">{{ event()?.name ?? 'Feria' }} · Profesores y jurados</p>
+  </div>
+  <a class="btn btn--secondary" [routerLink]="['/admin/events', eventId]"
+    >Volver a configurar la feria</a
+  >
+</header>
+
+@if (notice(); as message) {
+  <div class="alert alert--success" role="status">
+    <img class="alert__icon" src="assets/icons/circle-check.svg" width="20" height="20" alt="" />
+    <div class="alert__body">
+      <p>{{ message }}</p>
+    </div>
+  </div>
+}
+
+@if (loading()) {
+  <p class="state">Cargando el equipo…</p>
+} @else if (loadError(); as message) {
+  <div class="alert alert--danger" role="alert">
+    <p>{{ message }}</p>
+  </div>
+} @else {
+  <div class="team-layout">
+    <section class="card" aria-labelledby="team-list-title">
+      <h2 class="title-2" id="team-list-title">Personas con rol</h2>
+
+      <div class="filters" role="group" aria-label="Filtrar por rol">
+        <button
+          class="btn btn--sm"
+          type="button"
+          [class.btn--primary]="filter() === 'all'"
+          [class.btn--secondary]="filter() !== 'all'"
+          [attr.aria-pressed]="filter() === 'all'"
+          (click)="setFilter('all')"
+        >
+          Todos · {{ counts().all }}
+        </button>
+        <button
+          class="btn btn--sm"
+          type="button"
+          [class.btn--primary]="filter() === 'Teacher'"
+          [class.btn--secondary]="filter() !== 'Teacher'"
+          [attr.aria-pressed]="filter() === 'Teacher'"
+          (click)="setFilter('Teacher')"
+        >
+          Profesores · {{ counts().Teacher }}
+        </button>
+        <button
+          class="btn btn--sm"
+          type="button"
+          [class.btn--primary]="filter() === 'Jury'"
+          [class.btn--secondary]="filter() !== 'Jury'"
+          [attr.aria-pressed]="filter() === 'Jury'"
+          (click)="setFilter('Jury')"
+        >
+          Jurados · {{ counts().Jury }}
+        </button>
+      </div>
+
+      @if (visible().length) {
+        <div class="table-wrap">
+          <table class="table table--stack">
+            <thead>
+              <tr>
+                <th scope="col">Nombre</th>
+                <th scope="col">Correo</th>
+                <th scope="col">Rol</th>
+                <th scope="col"><span class="visually-hidden">Acciones</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (member of visible(); track member.userId + member.role) {
+                <tr>
+                  <td>{{ member.fullName }}</td>
+                  <td data-label="Correo">{{ member.email }}</td>
+                  <td data-label="Rol">
+                    <span class="chip chip--info">{{ roleLabels[member.role] }}</span>
+                  </td>
+                  <td>
+                    <button
+                      class="btn btn--secondary btn--sm"
+                      type="button"
+                      [attr.aria-label]="
+                        'Quitar a ' +
+                        member.fullName +
+                        ' como ' +
+                        roleLabels[member.role].toLowerCase()
+                      "
+                      (click)="askRemove(member)"
+                    >
+                      Quitar
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="state">
+          <span class="diamond" aria-hidden="true"></span>
+          <p>
+            {{
+              team().length
+                ? 'Nadie tiene ese rol en esta feria.'
+                : 'Esta feria todavía no tiene profesores ni jurados.'
+            }}
+          </p>
+        </div>
+      }
+
+      <p class="text-muted">
+        Una persona puede ser profesor y jurado a la vez. El coordinador es un rol global y lo
+        nombra el súper admin desde Usuarios.
+      </p>
+    </section>
+
+    <section class="card team-assign" aria-labelledby="team-assign-title">
+      <h2 class="title-2" id="team-assign-title">Asignar persona</h2>
+
+      <div class="field">
+        <label class="field__label" for="team-search">Buscar usuario</label>
+        <div class="control">
+          <input
+            class="control__input"
+            id="team-search"
+            type="search"
+            autocomplete="off"
+            placeholder="Nombre o correo"
+            [ngModel]="term()"
+            (ngModelChange)="setTerm($event)"
+            [attr.aria-describedby]="'team-search-help'"
+          />
+        </div>
+        <p class="field__hint" id="team-search-help">Escribe al menos 2 letras.</p>
+      </div>
+
+      @if (searchError(); as message) {
+        <div class="alert alert--danger alert--compact" role="alert">
+          <p>{{ message }}</p>
+        </div>
+      } @else if (searching()) {
+        <p class="text-muted" role="status">Buscando…</p>
+      } @else if (searchedEnough()) {
+        @if (results().length) {
+          <ul class="results" aria-label="Resultados de la búsqueda">
+            @for (user of results(); track user.id) {
+              <li>
+                <button
+                  class="result"
+                  type="button"
+                  [class.result--selected]="selected()?.id === user.id"
+                  [attr.aria-pressed]="selected()?.id === user.id"
+                  (click)="select(user)"
+                >
+                  <span class="result__name">{{ user.fullName }}</span>
+                  <span class="result__email">{{ user.email }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="text-muted" role="status">
+            No hay usuarios activos que coincidan, o ya tienen ese rol en esta feria.
+          </p>
+        }
+      }
+
+      <div class="field">
+        <label class="field__label" for="team-role">Rol</label>
+        <div class="control">
+          <select
+            class="control__input"
+            id="team-role"
+            [ngModel]="role()"
+            (ngModelChange)="setRole($event)"
+          >
+            @for (teamRole of teamRoles; track teamRole) {
+              <option [value]="teamRole">{{ roleLabels[teamRole] }}</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      @if (assignError(); as message) {
+        <div class="alert alert--danger alert--compact" role="alert">
+          <p>{{ message }}</p>
+        </div>
+      }
+
+      <div class="actions">
+        <button
+          class="btn btn--primary"
+          type="button"
+          [disabled]="!selected() || assigning()"
+          (click)="assign()"
+        >
+          {{ assigning() ? 'Asignando…' : 'Asignar a la feria' }}
+        </button>
+      </div>
+    </section>
+  </div>
+}
+
+<dialog
+  class="dialog"
+  #removeDialog
+  aria-labelledby="remove-title"
+  (cancel)="$event.preventDefault(); cancelRemove()"
+>
+  @if (removing(); as member) {
+    <h2 class="dialog__title" id="remove-title">Quitar a {{ member.fullName }}</h2>
+    <p>
+      Dejará de ser {{ roleLabels[member.role].toLowerCase() }} de {{ event()?.name ?? 'la feria' }}
+      @if (member.role === 'Jury') {
+        y ya no podrá calificar sus trabajos.
+      } @else {
+        y ya no podrá revisar trabajos ni invitar estudiantes.
+      }
+    </p>
+    @if (removeError(); as message) {
+      <div class="alert alert--danger alert--compact" role="alert">
+        <div class="alert__body">
+          <p class="alert__title">No se pudo quitar</p>
+          <p>{{ message }}</p>
+        </div>
+      </div>
+    }
+    <div class="dialog__actions">
+      <button
+        class="btn btn--secondary"
+        type="button"
+        [disabled]="removeBusy()"
+        (click)="cancelRemove()"
+      >
+        Cancelar
+      </button>
+      <button
+        class="btn btn--accent"
+        type="button"
+        [disabled]="removeBusy()"
+        (click)="confirmRemove()"
+      >
+        {{ removeBusy() ? 'Quitando…' : 'Quitar ' + roleLabels[member.role].toLowerCase() }}
+      </button>
+    </div>
+  }
+</dialog>

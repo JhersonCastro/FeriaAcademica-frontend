@@ -1,0 +1,164 @@
+<section class="card auth-card" aria-labelledby="register-title">
+  <p class="eyebrow">CUENTA GLOBAL · UNICAUCA</p>
+  <h1 class="title-1" id="register-title">Crear cuenta</h1>
+
+  @if (rateLimited()) {
+    <div class="alert alert--danger" role="alert">
+      <div class="alert__body">
+        <p class="alert__title">Demasiados intentos</p>
+        <p>
+          Se alcanzó el límite de 10 cuentas por hora desde esta red. Intenta de nuevo más tarde.
+        </p>
+      </div>
+    </div>
+  } @else {
+    <div class="alert alert--info" role="note">
+      <div class="alert__body">
+        <p class="alert__title">Tu cuenta nace activa y sin roles</p>
+        <p>
+          Para participar en una feria, un profesor debe invitarte. Después de crearla, inicia
+          sesión.
+        </p>
+      </div>
+    </div>
+  }
+
+  <form class="form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div class="field">
+      <label class="field__label" for="register-name">Nombre completo</label>
+      <div class="control" [class.control--error]="showError('fullName')">
+        <input
+          class="control__input"
+          id="register-name"
+          type="text"
+          autocomplete="name"
+          formControlName="fullName"
+          [attr.maxlength]="fullNameMaxLength"
+          [attr.aria-invalid]="showError('fullName')"
+          [attr.aria-describedby]="showError('fullName') ? 'register-name-error' : null"
+        />
+        @if (showError('fullName')) {
+          <img
+            class="control__icon"
+            src="assets/icons/circle-alert.svg"
+            width="16"
+            height="16"
+            alt=""
+          />
+        }
+      </div>
+      @if (showError('fullName')) {
+        <p class="field__error" id="register-name-error">Ingresa tu nombre completo.</p>
+      }
+    </div>
+
+    <div class="field">
+      <label class="field__label" for="register-email">Correo electrónico</label>
+      <div class="control" [class.control--error]="showError('email')">
+        <input
+          class="control__input"
+          id="register-email"
+          type="email"
+          inputmode="email"
+          autocomplete="email"
+          formControlName="email"
+          [attr.aria-invalid]="showError('email')"
+          [attr.aria-describedby]="
+            showError('email') ? 'register-email-error' : 'register-email-hint'
+          "
+        />
+        @if (showError('email')) {
+          <img
+            class="control__icon"
+            src="assets/icons/circle-alert.svg"
+            width="16"
+            height="16"
+            alt=""
+          />
+        }
+      </div>
+      @if (showError('email')) {
+        <p class="field__error" id="register-email-error">
+          @if (form.controls.email.hasError('required')) {
+            Ingresa tu correo electrónico.
+          } @else {
+            Ingresa un correo electrónico válido.
+          }
+        </p>
+      } @else {
+        <p class="field__hint" id="register-email-hint">
+          Usa tu correo institucional si perteneces a Unicauca.
+        </p>
+      }
+    </div>
+
+    <div class="field">
+      <label class="field__label" for="register-password">Contraseña</label>
+      <app-password-input
+        inputId="register-password"
+        autocomplete="new-password"
+        formControlName="password"
+        describedBy="register-password-strength"
+        [invalid]="showPasswordError()"
+      />
+      <app-password-strength hintId="register-password-strength" [password]="password()" />
+    </div>
+
+    <div class="field">
+      <label class="field__label" for="register-confirmation">Confirmar contraseña</label>
+      <app-password-input
+        inputId="register-confirmation"
+        autocomplete="new-password"
+        formControlName="confirmation"
+        [invalid]="showConfirmationError()"
+        [describedBy]="showConfirmationError() ? 'register-confirmation-error' : undefined"
+      />
+      @if (showConfirmationError()) {
+        <p class="field__error" id="register-confirmation-error">
+          @if (form.controls.confirmation.hasError('required')) {
+            Confirma tu contraseña.
+          } @else {
+            Las contraseñas no coinciden.
+          }
+        </p>
+      }
+    </div>
+
+    <div class="field">
+      <label class="checkbox">
+        <input
+          type="checkbox"
+          formControlName="policy"
+          [attr.aria-invalid]="showError('policy')"
+          [attr.aria-describedby]="showError('policy') ? 'register-policy-error' : null"
+        />
+        He leído la política de tratamiento de datos
+      </label>
+      @if (showError('policy')) {
+        <p class="field__error" id="register-policy-error">
+          Acepta la política de tratamiento de datos para crear tu cuenta.
+        </p>
+      }
+    </div>
+
+    @if (errorMessage(); as message) {
+      <div class="alert alert--danger alert--compact" role="alert">
+        <p>{{ message }}</p>
+      </div>
+    }
+
+    <div class="actions">
+      <button
+        class="btn btn--primary btn--lg"
+        type="submit"
+        [disabled]="submitting() || rateLimited()"
+      >
+        {{ submitting() ? 'Creando cuenta…' : 'Crear cuenta' }}
+      </button>
+    </div>
+    <p class="text-small text-muted">
+      ¿Ya tienes cuenta?
+      <a class="table__link" routerLink="/login">Inicia sesión</a>
+    </p>
+  </form>
+</section>

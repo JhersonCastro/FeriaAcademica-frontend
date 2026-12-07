@@ -3,7 +3,6 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
-  AssignEventRoleRequest,
   CreateUserRequest,
   CreatedResource,
   PagedResult,
@@ -57,10 +56,13 @@ export class UsersService {
     return this.http.post<void>(`${this.baseUrl}/users/${encodeURIComponent(id)}/deactivate`, {});
   }
 
-  assignEventRole(eventId: string, request: AssignEventRoleRequest): Observable<void> {
-    return this.http.post<void>(
-      `${this.baseUrl}/events/${encodeURIComponent(eventId)}/roles`,
-      request,
-    );
+  /**
+   * Super admin: names or removes the global coordinator. The backend closes that person's open
+   * sessions within a minute, so they must sign in again to see the change.
+   */
+  setCoordinator(id: string, isCoordinator: boolean): Observable<void> {
+    return this.http.put<void>(`${this.baseUrl}/users/${encodeURIComponent(id)}/coordinator`, {
+      isCoordinator,
+    });
   }
 }

@@ -18,4 +18,9 @@ export class NotificationsService {
   markAsRead(id: string): Observable<void> {
     return this.http.post<void>(`${this.baseUrl}/${encodeURIComponent(id)}/read`, null);
   }
+
+  /** Marks every notification of the user as read in one request (204 even when there is none). */
+  markAllAsRead(): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/read-all`, null);
+  }
 }

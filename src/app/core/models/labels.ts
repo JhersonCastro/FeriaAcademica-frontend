@@ -1,14 +1,12 @@
 import { StageType } from '../events/events.service';
 import { InvitationRole } from './invitation';
-import { EventRole, UserRoleFilter, UserStatus } from './user';
+import { EventRole, TeamRole, UserRoleFilter, UserStatus } from './user';
 
-export const EVENT_ROLES: readonly EventRole[] = [
-  'Coordinator',
-  'Teacher',
-  'Jury',
-  'Participant',
-  'Attendee',
-];
+/** The roles a person can hold inside one fair. The coordinator is global, so it is not one of them. */
+export const EVENT_ROLES: readonly EventRole[] = ['Teacher', 'Jury', 'Participant', 'Attendee'];
+
+/** What a coordinator hands out from the team of a fair. */
+export const TEAM_ROLES: readonly TeamRole[] = ['Teacher', 'Jury'];
 
 export const EVENT_ROLE_LABELS: Record<EventRole, string> = {
   Coordinator: 'Coordinador',
@@ -28,7 +26,12 @@ export const USER_STATUS_LABELS: Record<UserStatus, string> = {
   Inactive: 'Inactiva',
 };
 
-export const ROLE_FILTERS: readonly UserRoleFilter[] = ['SuperAdmin', ...EVENT_ROLES];
+/** `Coordinator` here is the global role: `GET /api/users?role=Coordinator` filters by it. */
+export const ROLE_FILTERS: readonly UserRoleFilter[] = [
+  'SuperAdmin',
+  'Coordinator',
+  ...EVENT_ROLES,
+];
 
 const SUPER_ADMIN_LABEL = 'Súper admin';
 

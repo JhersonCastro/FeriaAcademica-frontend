@@ -98,7 +98,7 @@ const ACTION_CONFIRMATIONS: Record<EventAction, { title: string; text: string; b
 };
 
 /**
- * Super admin: publish, close, cancel or archive a fair, set its seats and plan the timeline of its
+ * Coordinator: publish, close, cancel or archive a fair, set its seats and plan the timeline of its
  * stages. A stage is saved on its own, or several together when one cannot move without the others
  * (for example, Reception with Nomination and Admission, which must start the same day).
  */

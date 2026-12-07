@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { apiErrorMessage } from '../../../../core/api/api-error';
+import { ActiveEventStore } from '../../../../core/events/active-event.store';
 import { EventsService } from '../../../../core/events/events.service';
 import { InstitutionsService } from '../../../../core/institutions/institutions.service';
 
@@ -9,7 +10,7 @@ import { InstitutionsService } from '../../../../core/institutions/institutions.
 const NAME_MAX_LENGTH = 200;
 
 /**
- * Super admin (HU-005): creates a fair. It is born in configuration; its stages and its
+ * Coordinator (HU-005): creates a fair. It is born in configuration; its stages and its
  * publication are done afterwards from its configuration page.
  */
 @Component({
@@ -21,6 +22,7 @@ const NAME_MAX_LENGTH = 200;
 export class EventCreatePage {
   private readonly events = inject(EventsService);
   private readonly institutionsApi = inject(InstitutionsService);
+  private readonly activeEvents = inject(ActiveEventStore);
   private readonly router = inject(Router);
   private readonly fb = inject(NonNullableFormBuilder);
 
@@ -77,7 +79,11 @@ export class EventCreatePage {
     this.saving.set(true);
     this.errorMessage.set(null);
     this.events.create({ institutionId, name: name.trim(), capacity }).subscribe({
-      next: ({ id }) => void this.router.navigate(['/admin/events', id]),
+      next: ({ id }) => {
+        // The coordinator picks its "feria activa" among every fair: the new one has to be there.
+        this.activeEvents.refresh();
+        void this.router.navigate(['/admin/events', id]);
+      },
       error: (error: unknown) => {
         this.saving.set(false);
         this.errorMessage.set(apiErrorMessage(error));

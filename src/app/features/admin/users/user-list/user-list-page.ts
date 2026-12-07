@@ -118,8 +118,9 @@ export class UserListPage {
   }
 
   /** Event roles only; the super admin flag has its own chip. */
+  /** Roles held inside fairs. The global ones have their own chip, and the old per-event coordinator rows say nothing now. */
   protected eventRoles(user: UserListItem): string[] {
-    return user.roles.filter((role) => role !== 'SuperAdmin');
+    return user.roles.filter((role) => role !== 'SuperAdmin' && role !== 'Coordinator');
   }
 
   private load(syncUrl = true): void {

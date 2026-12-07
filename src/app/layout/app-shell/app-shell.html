@@ -38,6 +38,38 @@
         ariaCurrentWhenActive="page"
         >Inicio</a
       >
+      @if (isSuperAdmin()) {
+        <a
+          class="nav__link"
+          routerLink="/admin/users"
+          routerLinkActive="is-active"
+          ariaCurrentWhenActive="page"
+          >Usuarios</a
+        >
+        <a
+          class="nav__link"
+          routerLink="/admin/institutions"
+          routerLinkActive="is-active"
+          ariaCurrentWhenActive="page"
+          >Instituciones</a
+        >
+      }
+      @if (isCoordinator()) {
+        <a
+          class="nav__link"
+          routerLink="/admin/events"
+          routerLinkActive="is-active"
+          ariaCurrentWhenActive="page"
+          >Ferias</a
+        >
+        <a
+          class="nav__link"
+          routerLink="/admin/report"
+          routerLinkActive="is-active"
+          ariaCurrentWhenActive="page"
+          >Informe del evento</a
+        >
+      }
       @if (inviteLink(); as link) {
         <a
           class="nav__link"
@@ -65,6 +97,15 @@
           >Revisar trabajos</a
         >
       }
+      @if (juryLink(); as link) {
+        <a
+          class="nav__link"
+          [routerLink]="link"
+          routerLinkActive="is-active"
+          ariaCurrentWhenActive="page"
+          >Calificar trabajos</a
+        >
+      }
       @if (evaluationLink(); as link) {
         <a
           class="nav__link"
@@ -74,15 +115,15 @@
           >Preguntas de evaluación</a
         >
       }
-      <a
-        class="nav__link"
-        routerLink="/evaluate"
-        routerLinkActive="is-active"
-        ariaCurrentWhenActive="page"
-        >Evaluar trabajos</a
-      >
-      <!-- The backend does not let the super admin register as an attendee. -->
+      <!-- The backend does not let the super admin register as an attendee: no QR, nothing to evaluate or certify. -->
       @if (!isSuperAdmin()) {
+        <a
+          class="nav__link"
+          routerLink="/evaluate"
+          routerLinkActive="is-active"
+          ariaCurrentWhenActive="page"
+          >Evaluar trabajos</a
+        >
         <a
           class="nav__link"
           routerLink="/my-qr"
@@ -108,13 +149,15 @@
           >Afluencia</a
         >
       }
-      <a
-        class="nav__link"
-        routerLink="/certificates"
-        routerLinkActive="is-active"
-        ariaCurrentWhenActive="page"
-        >Mis certificados</a
-      >
+      @if (!isSuperAdmin()) {
+        <a
+          class="nav__link"
+          routerLink="/certificates"
+          routerLinkActive="is-active"
+          ariaCurrentWhenActive="page"
+          >Mis certificados</a
+        >
+      }
       <a
         class="nav__link"
         routerLink="/notifications"
@@ -125,36 +168,6 @@
           <span class="nav__count" aria-hidden="true">{{ unreadCount() }}</span>
         }</a
       >
-      @if (isSuperAdmin()) {
-        <a
-          class="nav__link"
-          routerLink="/admin/institutions"
-          routerLinkActive="is-active"
-          ariaCurrentWhenActive="page"
-          >Instituciones</a
-        >
-        <a
-          class="nav__link"
-          routerLink="/admin/events"
-          routerLinkActive="is-active"
-          ariaCurrentWhenActive="page"
-          >Ferias</a
-        >
-        <a
-          class="nav__link"
-          routerLink="/admin/report"
-          routerLinkActive="is-active"
-          ariaCurrentWhenActive="page"
-          >Informe del evento</a
-        >
-        <a
-          class="nav__link"
-          routerLink="/admin/users"
-          routerLinkActive="is-active"
-          ariaCurrentWhenActive="page"
-          >Usuarios</a
-        >
-      }
       <a
         class="nav__link"
         routerLink="/profile"

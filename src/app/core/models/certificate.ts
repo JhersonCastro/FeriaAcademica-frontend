@@ -21,3 +21,24 @@ export interface CertificateDto {
   /** Printed on the PDF to verify it; set after the first download. */
   code: string | null;
 }
+
+/**
+ * `GET /api/events/{id}/certificate-template` (HU-062): the text printed on the three kinds of
+ * certificate of a fair. `isDefault` is true while the fair has none of its own; then `title` and
+ * `body` are the default text. The text may use `{nombre}`, `{feria}`, `{tipo}` and `{fecha}`.
+ */
+export interface CertificateTemplateDto {
+  title: string;
+  body: string;
+  signerName: string | null;
+  signerRole: string | null;
+  isDefault: boolean;
+}
+
+/** `PUT /api/events/{id}/certificate-template`; the signer lines are optional (`null` to leave them out). */
+export interface SaveCertificateTemplateRequest {
+  title: string;
+  body: string;
+  signerName: string | null;
+  signerRole: string | null;
+}

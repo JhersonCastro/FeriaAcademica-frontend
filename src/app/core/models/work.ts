@@ -17,19 +17,6 @@ export type ReviewDecision = 'Approved' | 'SendBack' | 'Rejected';
 
 export type ArtifactTypeName = 'Document' | 'Poster' | 'Presentation' | 'Video' | 'Code' | 'Other';
 
-/**
- * The backend binds `ArtifactType` as a number (no string converter on that request), in the
- * order of the C# enum.
- */
-export const ARTIFACT_TYPE_CODES: Record<ArtifactTypeName, number> = {
-  Document: 0,
-  Poster: 1,
-  Presentation: 2,
-  Video: 3,
-  Code: 4,
-  Other: 5,
-};
-
 /** `GET /api/works/mine`: one of the signed-in participant's works. */
 export interface MyWorkDto {
   id: string;
@@ -44,6 +31,8 @@ export interface MyWorkDto {
   submissionDeadline: string | null;
   lastReviewResult: ReviewResult | null;
   lastReviewObservations: string | null;
+  /** Place in the reviewer's queue (1 is next): only while the work is `Submitted`, else `null`. */
+  queuePosition?: number | null;
 }
 
 /**
@@ -95,6 +84,8 @@ export interface WorkDto {
   closedAt: string | null;
   /** The status of the fair: only a live one (published or in progress) takes new versions. */
   eventStatus?: EventStatus;
+  /** Place in the reviewer's queue (1 is next): only while the work is `Submitted`, else `null`. */
+  queuePosition?: number | null;
   artifacts: WorkArtifactDto[];
   reviews: WorkReviewDto[];
 }
@@ -116,6 +107,8 @@ export interface AssignedWorkDto {
   enqueuedAt: string | null;
   /** The status of the fair: only a live one (published or in progress) takes reviews. */
   eventStatus?: EventStatus;
+  /** Place in this reviewer's queue (1 is next): only while the work is `Submitted`, else `null`. */
+  queuePosition?: number | null;
   /**
    * False once the reception stage ended or the fair is no longer live: the work can only be
    * approved or rejected.

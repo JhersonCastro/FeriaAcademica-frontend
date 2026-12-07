@@ -4,7 +4,11 @@ import { RouterLink } from '@angular/router';
 import { apiErrorMessage } from '../../../core/api/api-error';
 import { AuthService } from '../../../core/auth/auth.service';
 import { AssignedWorkDto } from '../../../core/models/work';
-import { WORK_STATUS_CHIPS, WORK_STATUS_LABELS } from '../../../core/works/work-rules';
+import {
+  WORK_STATUS_CHIPS,
+  WORK_STATUS_LABELS,
+  queuePositionOf,
+} from '../../../core/works/work-rules';
 import { ReviewsService } from '../../../core/works/works.service';
 import { ReviewTabs } from '../review-tabs/review-tabs';
 
@@ -20,6 +24,7 @@ export class ReviewQueuePage {
   protected readonly today = new Date();
   protected readonly statusLabels = WORK_STATUS_LABELS;
   protected readonly statusChips = WORK_STATUS_CHIPS;
+  protected readonly queuePositionOf = queuePositionOf;
 
   protected readonly works = signal<AssignedWorkDto[]>([]);
   protected readonly loading = signal(true);

@@ -132,6 +132,12 @@
         <div class="alert alert--info" role="status">
           <div class="alert__body">
             <p class="alert__title">Enviado · en espera de revisión</p>
+            @if (queuePositionOf(work); as position) {
+              <p>
+                Tu trabajo es el N.º {{ position }} en la cola de tu profesor, que revisa por orden
+                de envío.
+              </p>
+            }
             <p>Puedes reemplazarlo mientras el evaluador no lo haya abierto.</p>
           </div>
         </div>

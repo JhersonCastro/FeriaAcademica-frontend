@@ -2,7 +2,7 @@ import { STAGE_LABELS, STAGE_TYPES } from '../models/labels';
 import { EventStageDto, StageStatus, StageType } from './events.service';
 
 /**
- * HU-006: the timeline of a fair. The super admin picks a stage from the visible list, gives it a
+ * HU-006: the timeline of a fair. The coordinator picks a stage from the visible list, gives it a
  * start and an end (date and time) and saves it; the timeline shows the saved stages in date order.
  *
  * Dates are shown and typed in Colombia's time zone (UTC−5, no daylight saving time) whatever the
@@ -72,6 +72,32 @@ function clock(iso: string): string {
 export function formatStageDate(iso: string, withYear = true): string {
   const [year, month, day] = isoToZone(iso).date.split('-').map(Number);
   return `${day} ${MONTHS[month - 1]}${withYear ? ` ${year}` : ''} · ${clock(iso)}`;
+}
+
+const LONG_MONTHS = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
+
+/** `12 de diciembre de 2026`, the day in Colombia's time zone. */
+export function formatLongDay(iso: string): string {
+  const [year, month, day] = isoToZone(iso).date.split('-').map(Number);
+  return `${day} de ${LONG_MONTHS[month - 1]} de ${year}`;
+}
+
+/** `12 de diciembre de 2026, 10:16 a. m.` in Colombia's time zone. */
+export function formatLongStageDate(iso: string): string {
+  return `${formatLongDay(iso)}, ${clock(iso)}`;
 }
 
 /** `20/11/2026 · 11:59 p. m.` */
