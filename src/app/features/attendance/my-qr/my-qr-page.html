@@ -63,10 +63,8 @@
     @if (superAdmin() && state() === 'not-registered') {
       <div class="alert alert--info" role="status">
         <div class="alert__body">
-          <p class="alert__title">El súper admin no se inscribe</p>
-          <p>
-            Como administrador de la plataforma no puedes inscribirte como asistente ni tener QR.
-          </p>
+          <p class="alert__title">El administrador no se inscribe</p>
+          <p>Como administrador no puedes inscribirte como asistente ni tener QR.</p>
         </div>
       </div>
     } @else if (registrationClosed() && state() === 'not-registered') {
