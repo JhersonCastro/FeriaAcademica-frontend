@@ -53,15 +53,31 @@
           ariaCurrentWhenActive="page"
           >Instituciones</a
         >
+        <a
+          class="nav__link"
+          routerLink="/admin/audit"
+          routerLinkActive="is-active"
+          ariaCurrentWhenActive="page"
+          >Auditoría</a
+        >
       }
       @if (isCoordinator()) {
         <a
           class="nav__link"
           routerLink="/admin/events"
-          routerLinkActive="is-active"
-          ariaCurrentWhenActive="page"
+          [class.is-active]="onEvents()"
+          [attr.aria-current]="onEvents() ? 'page' : null"
           >Ferias</a
         >
+        @if (dashboardLink(); as link) {
+          <a
+            class="nav__link"
+            [routerLink]="link"
+            [class.is-active]="onDashboard()"
+            [attr.aria-current]="onDashboard() ? 'page' : null"
+            >Dashboard</a
+          >
+        }
         <a
           class="nav__link"
           routerLink="/admin/report"

@@ -104,12 +104,13 @@
     @if (isSuperAdmin()) {
       <h3 class="title-3">Administración</h3>
       <p>
-        Crea cuentas, edítalas, actívalas o desactívalas, nombra coordinadores y gestiona las
-        instituciones.
+        Crea cuentas, edítalas, actívalas o desactívalas, nombra coordinadores, gestiona las
+        instituciones y consulta el registro de auditoría.
       </p>
       <div class="actions">
         <a class="btn btn--primary" routerLink="/admin/users">Gestionar usuarios</a>
         <a class="btn btn--secondary" routerLink="/admin/institutions">Instituciones</a>
+        <a class="btn btn--secondary" routerLink="/admin/audit">Auditoría</a>
       </div>
     }
     @if (isCoordinator()) {

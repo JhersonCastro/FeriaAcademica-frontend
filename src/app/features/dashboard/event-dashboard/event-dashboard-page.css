@@ -1,0 +1,167 @@
+/* "HU-063 · Dashboard de la feria": figures, ranking and the results of the evaluation questions. */
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.kpi {
+  gap: 8px;
+}
+
+.kpi__label {
+  margin: 0;
+  color: var(--color-text-muted);
+  font: 400 14px/1.4 var(--font-body);
+}
+
+.kpi__value {
+  margin: 0;
+  font: 600 44px/1.1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.gauge {
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--color-neutral-bg);
+}
+
+.gauge__fill {
+  height: 100%;
+  background: var(--color-support);
+}
+
+/* Numbers in the ranking line up. */
+.num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.questions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.question {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.question__text {
+  margin: 0;
+  font: 600 16px/1.35 var(--font-body);
+}
+
+.question .actions,
+.question .text-small {
+  margin: 0;
+}
+
+/* One row per value: label, bar and count. The bar is relative to the most chosen value. */
+.bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: 10px;
+}
+
+.bar-row__label {
+  font-weight: 600;
+}
+
+.bar-row__count {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.bar {
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--color-neutral-bg);
+}
+
+.bar__fill {
+  height: 100%;
+  min-width: 0;
+  border-radius: 99px;
+  background: var(--color-support);
+}
+
+.bar__fill--yes {
+  background: var(--color-success-text);
+}
+
+.bar__fill--no {
+  background: var(--color-text-muted);
+}
+
+.texts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.texts li {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+/* The modal with every written answer: a bordered list that scrolls when it is long. */
+.dialog--wide {
+  width: min(640px, calc(100vw - 32px));
+}
+
+.dialog .chip-list {
+  margin-bottom: 16px;
+}
+
+.texts--all {
+  gap: 0;
+  max-height: min(50vh, 420px);
+  margin-bottom: 20px;
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.texts--all li {
+  padding: 10px 16px;
+}
+
+.texts--all li + li {
+  border-top: 1px solid var(--color-border);
+}

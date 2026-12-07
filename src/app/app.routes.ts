@@ -214,6 +214,12 @@ export const routes: Routes = [
         ],
       },
       {
+        path: 'admin/audit',
+        title: 'Auditoría',
+        canActivate: [superAdminGuard],
+        loadComponent: () => import('./features/admin/audit/audit-page').then((m) => m.AuditPage),
+      },
+      {
         path: 'admin/events',
         canActivate: [coordinatorGuard],
         children: [
@@ -239,6 +245,14 @@ export const routes: Routes = [
             loadComponent: () =>
               import('./features/admin/events/event-team/event-team-page').then(
                 (m) => m.EventTeamPage,
+              ),
+          },
+          {
+            path: ':eventId/dashboard',
+            title: 'Dashboard de la feria',
+            loadComponent: () =>
+              import('./features/dashboard/event-dashboard/event-dashboard-page').then(
+                (m) => m.EventDashboardPage,
               ),
           },
           {
