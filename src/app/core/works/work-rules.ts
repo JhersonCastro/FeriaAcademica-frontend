@@ -30,34 +30,34 @@ export const WORK_STATUS_CHIPS: Record<WorkStatus, string> = {
 
 export const REVIEW_RESULT_LABELS: Record<ReviewResult, string> = {
   Admitted: 'Aprobado',
-  Rejected: 'Aprobado con cambios',
+  SentBack: 'Devuelto para corregir',
   DefinitiveRejection: 'Rechazado',
 };
 
 export const REVIEW_RESULT_CHIPS: Record<ReviewResult, string> = {
   Admitted: 'chip--success',
-  Rejected: 'chip--warning',
+  SentBack: 'chip--warning',
   DefinitiveRejection: 'chip--danger',
 };
 
-export const REVIEW_DECISIONS: readonly ReviewDecision[] = [
-  'Approved',
-  'ApprovedWithChanges',
-  'Rejected',
-];
+export const REVIEW_DECISIONS: readonly ReviewDecision[] = ['Approved', 'SendBack', 'Rejected'];
 
 export const REVIEW_DECISION_LABELS: Record<ReviewDecision, string> = {
   Approved: 'Aprobado',
-  ApprovedWithChanges: 'Aprobado con cambios',
+  SendBack: 'Devolver para corregir',
   Rejected: 'Rechazado',
 };
 
 export const REVIEW_DECISION_HINTS: Record<ReviewDecision, string> = {
   Approved: 'El trabajo queda admitido en la feria. La retroalimentación es opcional.',
-  ApprovedWithChanges:
-    'El trabajo vuelve a Borrador para que el participante lo corrija y lo reenvíe.',
+  SendBack:
+    'El trabajo vuelve a Borrador para que el participante lo corrija y lo reenvíe. Solo mientras la recepción de trabajos siga abierta.',
   Rejected: 'El trabajo se cierra en esta feria. Explica el motivo al participante.',
 };
+
+/** Why "send back" cannot be chosen once the reception stage ended (`Work.CanSendBack`). */
+export const SEND_BACK_CLOSED_HINT =
+  'La recepción de trabajos ya cerró: el participante no podría corregirlo. Apruébalo o recházalo.';
 
 export const ARTIFACT_TYPES: readonly ArtifactTypeName[] = [
   'Document',
@@ -78,22 +78,40 @@ export const ARTIFACT_TYPE_LABELS: Record<ArtifactTypeName, string> = {
 };
 
 export interface ArtifactRow extends WorkArtifactDto {
-  /** The highest version of its type: the one reviewers see. */
+  /** Of the current attempt (or the final version): what the reviewer sees. */
   current: boolean;
 }
 
-/** All versions, grouped by type and newest first, marking the current one of each type. */
-export function artifactRows(artifacts: readonly WorkArtifactDto[]): ArtifactRow[] {
-  const latest = new Map<ArtifactTypeName, number>();
-  for (const artifact of artifacts) {
-    latest.set(artifact.type, Math.max(latest.get(artifact.type) ?? 0, artifact.version));
-  }
+/**
+ * Every artifact, the current attempt first and then the earlier ones; inside an attempt, by type
+ * and newest version first.
+ */
+export function artifactRows(
+  artifacts: readonly WorkArtifactDto[],
+  currentAttempt: number,
+): ArtifactRow[] {
   return [...artifacts]
     .sort(
       (a, b) =>
-        ARTIFACT_TYPES.indexOf(a.type) - ARTIFACT_TYPES.indexOf(b.type) || b.version - a.version,
+        b.attempt - a.attempt ||
+        ARTIFACT_TYPES.indexOf(a.type) - ARTIFACT_TYPES.indexOf(b.type) ||
+        b.version - a.version,
     )
-    .map((artifact) => ({ ...artifact, current: latest.get(artifact.type) === artifact.version }));
+    .map((artifact) => ({
+      ...artifact,
+      current: artifact.attempt === currentAttempt || !!artifact.isFinal,
+    }));
+}
+
+/** Files and links an attempt can hold (`Work.MaxArtifactsPerAttempt`); the final version does not count. */
+export const MAX_ARTIFACTS_PER_ATTEMPT = 5;
+
+/** How many files and links the attempt already has, leaving out the final version. */
+export function attemptArtifactCount(
+  artifacts: readonly Pick<WorkArtifactDto, 'attempt' | 'isFinal'>[],
+  attempt: number,
+): number {
+  return artifacts.filter((artifact) => artifact.attempt === attempt && !artifact.isFinal).length;
 }
 
 /**
@@ -144,6 +162,14 @@ export function isDeadlinePassed(deadline: string | null, now: Date = new Date()
   return deadline !== null && now.getTime() > new Date(deadline).getTime();
 }
 
+/** Before the Reception stage starts no work can be created (`submissionOpensAt` of the fair). */
+export function isReceptionNotOpen(
+  opensAt: string | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  return !!opensAt && now.getTime() < new Date(opensAt).getTime();
+}
+
 /**
  * The author can upload a new version while the work is a draft, or take a submitted work that
  * nobody opened yet back to draft. Both only until the submission deadline (backend rule).
@@ -189,14 +215,18 @@ export interface SendRequirement {
   met: boolean;
 }
 
-/** What `Work.Submit` checks before a draft enters the queue: an artifact and an open call. */
+/**
+ * What a draft needs before it enters the queue: an artifact and an open call (`Work.Submit`).
+ * The backend counts the artifacts of every attempt, but the reviewer only sees the ones of the
+ * current attempt, so pass that count: a corrected version must bring its own files.
+ */
 export function sendRequirements(
   artifactCount: number,
   deadline: string | null,
   now: Date = new Date(),
 ): SendRequirement[] {
   return [
-    { label: 'Al menos un adjunto (archivo o enlace)', met: artifactCount > 0 },
+    { label: 'Al menos un adjunto (archivo o enlace) en este intento', met: artifactCount > 0 },
     { label: 'Dentro de la fecha límite de envío', met: !isDeadlinePassed(deadline, now) },
   ];
 }

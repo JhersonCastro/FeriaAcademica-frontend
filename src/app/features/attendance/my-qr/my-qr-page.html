@@ -60,7 +60,23 @@
       </div>
     }
 
-    @if (full() && state() === 'not-registered') {
+    @if (superAdmin() && state() === 'not-registered') {
+      <div class="alert alert--info" role="status">
+        <div class="alert__body">
+          <p class="alert__title">El súper admin no se inscribe</p>
+          <p>
+            Como administrador de la plataforma no puedes inscribirte como asistente ni tener QR.
+          </p>
+        </div>
+      </div>
+    } @else if (registrationClosed() && state() === 'not-registered') {
+      <div class="alert alert--warning" role="status">
+        <div class="alert__body">
+          <p class="alert__title">Inscripciones cerradas</p>
+          <p>{{ registrationClosed() }}</p>
+        </div>
+      </div>
+    } @else if (full() && state() === 'not-registered') {
       <div class="alert alert--danger" role="status">
         <img class="alert__icon" src="assets/icons/circle-alert.svg" width="20" height="20" alt="" />
         <div class="alert__body">
@@ -86,7 +102,13 @@
         <button
           class="btn btn--primary"
           type="button"
-          [disabled]="state() !== 'not-registered' || registering() || full()"
+          [disabled]="
+            state() !== 'not-registered' ||
+            registering() ||
+            full() ||
+            superAdmin() ||
+            !!registrationClosed()
+          "
           (click)="register()"
         >
           {{ registering() ? 'Registrando…' : 'Registrarme' }}

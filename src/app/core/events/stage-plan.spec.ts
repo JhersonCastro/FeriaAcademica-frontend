@@ -1,15 +1,20 @@
+import { STAGE_TYPES } from '../models/labels';
 import { EventStageDto } from './events.service';
 import {
+  brokenStages,
   currentStage,
   draftFromStage,
   draftRange,
   emptyDraft,
-  findConflicts,
   formatDuration,
   formatStageDate,
   formatStageDateNumeric,
+  isRequiredStage,
   isoToZone,
-  orderConflictText,
+  missingRequiredStages,
+  registrationClosedReason,
+  ruleBreakText,
+  ruleBreaks,
   sortStages,
   stageStatusAt,
   timelineConflicts,
@@ -86,59 +91,71 @@ describe('stage timeline (HU-006)', () => {
   });
 
   describe('validation', () => {
-    it('accepts a stage that starts after the previous one ends', () => {
-      const draft = draftFromStage(timeline[1]);
+    it('accepts stages that overlap when no rule forbids it', () => {
+      const draft = { ...draftFromStage(timeline[1]), startDate: '2026-11-15' };
       expect(validateDraft('Evaluation', draft, timeline)).toMatchObject({
         valid: true,
         complete: true,
         issues: {},
-        conflict: null,
+        breaks: [],
       });
     });
 
-    it('does not accept a start before the previous stage ends', () => {
-      const draft = { ...draftFromStage(timeline[1]), startDate: '2026-11-15' };
-      const result = validateDraft('Evaluation', draft, timeline);
+    it('checks the rules of the timeline for the stage being edited', () => {
+      const draft = {
+        startDate: '2026-11-02',
+        startTime: '08:00',
+        endDate: '2026-11-20',
+        endTime: '23:00',
+      };
+      const result = validateDraft('Admission', draft, timeline);
       expect(result.valid).toBe(false);
       expect(result.issues.startDate).toBe(
-        'Empieza antes de que termine «Recepción de trabajos» (20/11/2026 · 11:59 p. m.). ' +
-          'Evaluación debe empezar después de Recepción de trabajos.',
+        '«Admisión» debe empezar el mismo día que «Recepción de trabajos» (01/11/2026 · 8:00 a. m.).',
       );
-      expect(result.conflict?.previous).toBe('Reception');
+      // Both ends are on 20 Nov: only the time can be wrong.
+      expect(result.issues.endTime).toBe(
+        '«Admisión» debe terminar después del fin de «Recepción de trabajos» (20/11/2026 · 11:59 p. m.), ' +
+          'para que los revisores alcancen a leer los trabajos de última hora.',
+      );
+
+      const fits = { ...draft, startDate: '2026-11-01', endDate: '2026-11-25', endTime: '18:00' };
+      expect(validateDraft('Admission', fits, timeline).valid).toBe(true);
     });
 
-    it('does not accept an end after the start of the stage that comes next', () => {
-      const registration = {
-        startDate: '2026-03-10',
-        startTime: '17:06',
-        endDate: '2027-03-11',
-        endTime: '18:09',
+    it('tells a broken rule from the other stage too', () => {
+      const saved = [stage('Admission', ['2026-11-01', '08:00'], ['2026-11-25', '18:00'])];
+      const reception = {
+        startDate: '2026-11-01',
+        startTime: '08:00',
+        endDate: '2026-11-26',
+        endTime: '00:00',
       };
-      const result = validateDraft('Registration', registration, timeline);
-      expect(result.valid).toBe(false);
-      expect(result.issues.endDate).toBe(
-        'Termina después de que empiece «Evaluación» (21/11/2026 · 8:00 a. m.). ' +
-          'Inscripciones debe terminar antes de que empiece Evaluación.',
+      expect(validateDraft('Reception', reception, saved).issues.endDate).toBe(
+        '«Recepción de trabajos» debe terminar antes del fin de «Admisión» (25/11/2026 · 6:00 p. m.), ' +
+          'para que los revisores alcancen a leer los trabajos de última hora.',
       );
+    });
 
-      const sameDay = {
-        ...registration,
-        startDate: '2026-11-20',
-        endDate: '2026-11-21',
-        endTime: '09:00',
-      };
-      expect(validateDraft('Registration', sameDay, timeline).issues.endTime).toBe(
-        'Termina después de que empiece «Evaluación» (21/11/2026 · 8:00 a. m.). ' +
-          'Inscripciones debe terminar antes de que empiece Evaluación.',
+    it('compares the days in Colombia, as the person sees them', () => {
+      const nomination = (startDate: string, startTime: string) => ({
+        startDate,
+        startTime,
+        endDate: '2026-11-10',
+        endTime: '18:00',
+      });
+      // 8:00 p. m. and 11:59 p. m. are already 2 Nov in UTC, but still 1 Nov in Colombia.
+      expect(validateDraft('Nomination', nomination('2026-11-01', '20:00'), timeline).valid).toBe(
+        true,
       );
-
-      const fits = {
-        startDate: '2026-11-21',
-        startTime: '00:00',
-        endDate: '2026-11-21',
-        endTime: '08:00',
-      };
-      expect(validateDraft('Registration', fits, timeline).valid).toBe(true);
+      expect(validateDraft('Nomination', nomination('2026-11-01', '23:59'), timeline).valid).toBe(
+        true,
+      );
+      expect(
+        validateDraft('Nomination', nomination('2026-11-02', '00:00'), timeline).issues.startDate,
+      ).toBe(
+        '«Nominación» debe empezar el mismo día que «Recepción de trabajos» (01/11/2026 · 8:00 a. m.).',
+      );
     });
 
     it('does not accept an end that is not after the start', () => {
@@ -161,75 +178,137 @@ describe('stage timeline (HU-006)', () => {
       expect(result).toMatchObject({ complete: false, valid: false, issues: {} });
     });
 
-    it('compares with the saved stage of the usual order, not with the stage itself', () => {
+    it('compares with the other saved stages, not with the stage itself', () => {
       const draft = draftFromStage(timeline[0]);
       expect(validateDraft('Reception', draft, timeline).valid).toBe(true);
     });
   });
 
-  it('finds the stages that start before the previous one ends', () => {
-    expect(findConflicts(timeline).size).toBe(0);
+  describe('rules of the timeline', () => {
+    const results = stage('Results', ['2026-12-01', '09:00'], ['2026-12-10', '12:00']);
+    /** Starts after Evaluation ends: the timeline with it keeps every rule. */
+    const laterResults = stage('Results', ['2026-12-06', '09:00'], ['2026-12-10', '12:00']);
 
-    const overlapping = [
-      timeline[0],
-      stage('Evaluation', ['2026-11-15', '08:00'], ['2026-12-05', '17:00']),
-    ];
-    const conflicts = findConflicts(overlapping);
-    expect([...conflicts.keys()]).toEqual(['Evaluation']);
-    expect(conflicts.get('Evaluation')?.previous).toBe('Reception');
-  });
+    it('finds the broken rules and the stages they involve', () => {
+      expect(ruleBreaks(timeline)).toEqual([]);
 
-  it('applies the draft of the stage being edited to the timeline', () => {
-    const draft = {
-      startDate: '2026-11-15',
-      startTime: '08:00',
-      endDate: '2026-12-05',
-      endTime: '17:00',
-    };
-    expect(findConflicts(withDraft(timeline, 'Evaluation', draft)).has('Evaluation')).toBe(true);
-
-    const added = withDraft(timeline, 'Results', {
-      startDate: '2026-12-10',
-      startTime: '09:00',
-      endDate: '2026-12-10',
-      endTime: '12:00',
+      const breaks = ruleBreaks([...timeline, results]);
+      expect(breaks.map((broken) => [broken.rule.stage, broken.rule.other])).toEqual([
+        ['Results', 'Evaluation'],
+      ]);
+      expect([...brokenStages(breaks)]).toEqual(['Results', 'Evaluation']);
+      expect(ruleBreakText(breaks[0])).toBe(
+        '«Resultados» no puede empezar antes del fin de «Evaluación» (05/12/2026 · 5:00 p. m.). ' +
+          'Ahora empieza el 01/12/2026 · 9:00 a. m.',
+      );
     });
-    expect(added.map((item) => item.type)).toEqual(['Reception', 'Evaluation', 'Results']);
-    expect(withDraft(timeline, 'Evaluation', emptyDraft())).toEqual(timeline);
+
+    it('relates the days of the fair to the stages around them', () => {
+      const event = stage('Event', ['2026-11-24', '08:00'], ['2026-11-26', '18:00']);
+      const breaks = ruleBreaks([
+        event,
+        stage('Admission', ['2026-11-01', '08:00'], ['2026-11-25', '18:00']),
+        stage('Registration', ['2026-11-24', '08:00'], ['2026-11-26', '18:00']),
+      ]);
+      expect(ruleBreakText(breaks[0])).toBe(
+        '«Admisión» no puede terminar después del inicio de «Evento» (24/11/2026 · 8:00 a. m.). ' +
+          'Ahora termina el 25/11/2026 · 6:00 p. m.',
+      );
+      expect(ruleBreakText(breaks[1])).toBe(
+        '«Inscripciones» debe empezar antes del inicio de «Evento» (24/11/2026 · 8:00 a. m.). ' +
+          'Ahora empieza el 24/11/2026 · 8:00 a. m.',
+      );
+      expect(breaks).toHaveLength(2);
+    });
+
+    it('skips a rule while one of its stages has no dates', () => {
+      expect(
+        ruleBreaks([
+          stage('Configuration', ['2026-10-01', '08:00'], ['2026-10-14', '18:00']),
+          stage('Call', null, null),
+        ]),
+      ).toEqual([]);
+    });
+
+    it('applies the draft of the stage being edited to the timeline', () => {
+      const late = {
+        startDate: '2026-11-21',
+        startTime: '08:00',
+        endDate: '2026-12-08',
+        endTime: '17:00',
+      };
+      const saved = [...timeline, laterResults];
+      expect(ruleBreaks(saved)).toEqual([]);
+      expect(ruleBreaks(withDraft(saved, 'Evaluation', late))).toHaveLength(1);
+
+      const added = withDraft(timeline, 'Results', {
+        startDate: '2026-12-10',
+        startTime: '09:00',
+        endDate: '2026-12-10',
+        endTime: '12:00',
+      });
+      expect(added.map((item) => item.type)).toEqual(['Reception', 'Evaluation', 'Results']);
+      expect(withDraft(timeline, 'Evaluation', emptyDraft())).toEqual(timeline);
+    });
+
+    it('shows the problems of a stage that is not saved only in the form', () => {
+      const early = {
+        startDate: '2026-11-30',
+        startTime: '08:00',
+        endDate: '2026-12-02',
+        endTime: '17:00',
+      };
+      // Results is not in the timeline: it does not make Evaluation look wrong.
+      expect(timelineConflicts(timeline, 'Results', early)).toEqual([]);
+      // Evaluation is saved: its draft does count.
+      const late = { ...draftFromStage(timeline[1]), endDate: '2026-12-08' };
+      expect(timelineConflicts([...timeline, laterResults], 'Evaluation', late)).toHaveLength(1);
+      // Nothing is being edited.
+      expect(timelineConflicts(timeline, null, emptyDraft())).toEqual([]);
+    });
   });
 
-  it('explains an order that is wrong with the dates that break it', () => {
-    const conflicts = findConflicts([
-      stage('Registration', ['2027-03-10', '17:06'], ['2027-03-11', '18:09']),
-      stage('Evaluation', ['2026-11-30', '15:28'], ['2027-01-05', '18:30']),
-    ]);
-    expect(orderConflictText('Evaluation', conflicts.get('Evaluation')!)).toBe(
-      'Evaluación debe empezar después de que termine Inscripciones. ' +
-        'Hoy Evaluación empieza el 30 nov 2026 · 3:28 p. m. e Inscripciones termina el 11 mar 2027 · 6:09 p. m.',
-    );
+  describe('required stages', () => {
+    it('are all but Call, Nomination and Registration, as in the backend', () => {
+      expect(STAGE_TYPES.filter((type) => !isRequiredStage(type))).toEqual([
+        'Call',
+        'Nomination',
+        'Registration',
+      ]);
+    });
 
-    const other = findConflicts([
-      stage('Reception', ['2026-11-01', '08:00'], ['2026-11-20', '23:59']),
-      stage('Evaluation', ['2026-11-15', '08:00'], ['2026-12-05', '17:00']),
-    ]);
-    expect(orderConflictText('Evaluation', other.get('Evaluation')!)).toContain(
-      'Evaluación empieza el 15 nov 2026 · 8:00 a. m. y Recepción de trabajos termina el 20 nov 2026 · 11:59 p. m.',
-    );
+    it('lists the ones still missing, counting a stage without dates as missing', () => {
+      expect(missingRequiredStages(timeline)).toEqual([
+        'Configuration',
+        'Admission',
+        'Event',
+        'Results',
+        'Publication',
+      ]);
+      expect(missingRequiredStages([...timeline, stage('Results', null, null)])).toContain(
+        'Results',
+      );
+    });
   });
 
-  it('shows the problems of a stage that is not saved only in the form', () => {
-    const draft = {
-      startDate: '2026-11-15',
-      startTime: '08:00',
-      endDate: '2026-12-31',
-      endTime: '17:00',
-    };
-    // Registration is not in the timeline: it does not make Evaluation look wrong.
-    expect(timelineConflicts(timeline, 'Registration', draft).size).toBe(0);
-    // Evaluation is saved: its draft does count.
-    expect(timelineConflicts(timeline, 'Evaluation', draft).has('Evaluation')).toBe(true);
-    // Nothing is being edited.
-    expect(timelineConflicts(timeline, null, emptyDraft()).size).toBe(0);
+  describe('registrations (Mi QR)', () => {
+    const at = (date: string, time: string) => new Date(bogota(date, time)).getTime();
+    const registration = stage('Registration', ['2026-11-01', '08:00'], ['2026-11-20', '18:00']);
+
+    it('are open until the Registration stage ends, also before it starts', () => {
+      expect(registrationClosedReason([registration], at('2026-10-01', '08:00'))).toBeNull();
+      expect(registrationClosedReason([registration], at('2026-11-20', '17:59'))).toBeNull();
+      expect(registrationClosedReason([registration], at('2026-11-20', '18:00'))).toBe(
+        'Las inscripciones de esta feria cerraron el 20 nov 2026 · 6:00 p. m.',
+      );
+    });
+
+    it('need the Registration stage', () => {
+      expect(registrationClosedReason(timeline, Date.now())).toBe(
+        'Esta feria no tiene la etapa «Inscripciones», así que no admite inscripciones de asistentes.',
+      );
+      expect(registrationClosedReason([stage('Registration', null, null)], Date.now())).toBeNull();
+    });
   });
 
   it('tells the state of a stage from the current time', () => {

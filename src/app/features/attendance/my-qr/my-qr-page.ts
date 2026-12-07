@@ -13,6 +13,7 @@ import {
   EventsService,
   OPEN_EVENT_STATUSES,
 } from '../../../core/events/events.service';
+import { registrationClosedReason } from '../../../core/events/stage-plan';
 import { RegistrationDto } from '../../../core/models/attendance';
 
 type ViewState = 'loading' | 'no-events' | 'not-registered' | 'registered' | 'error';
@@ -32,8 +33,12 @@ export class MyQrPage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly activeEvents = inject(ActiveEventStore);
+  private readonly eventsApi = inject(EventsService);
+  private readonly auth = inject(AuthService);
 
-  protected readonly user = inject(AuthService).user;
+  protected readonly user = this.auth.user;
+  /** The super admin runs the fairs: the backend does not let them register as an attendee. */
+  protected readonly superAdmin = this.auth.isSuperAdmin;
   protected readonly today = new Date();
 
   /** Only events that accept registrations (published or in progress). */
@@ -46,6 +51,8 @@ export class MyQrPage {
   /** HU-041: seats left in the selected event, and whether it is full. */
   protected readonly seats = computed(() => seatsLabel(this.selectedEvent()));
   protected readonly full = computed(() => isEventFull(this.selectedEvent()));
+  /** Why the selected fair does not take registrations now (its Registration stage), or `null`. */
+  protected readonly registrationClosed = signal<string | null>(null);
 
   protected readonly state = signal<ViewState>('loading');
   protected readonly registration = signal<RegistrationDto | null>(null);
@@ -58,27 +65,26 @@ export class MyQrPage {
   );
 
   private loading?: Subscription;
+  private stagesLoading?: Subscription;
 
   constructor() {
-    inject(EventsService)
-      .list()
-      .subscribe({
-        next: (all) => {
-          const open = all.filter((event) => OPEN_EVENT_STATUSES.includes(event.status));
-          this.events.set(open);
-          const preferred = [
-            this.route.snapshot.queryParamMap.get('event'),
-            this.activeEvents.activeEvent()?.eventId,
-          ].find((id) => open.some((event) => event.id === id));
-          const eventId = preferred ?? open[0]?.id;
-          if (eventId) {
-            this.select(eventId);
-          } else {
-            this.state.set('no-events');
-          }
-        },
-        error: (error: unknown) => this.fail(error),
-      });
+    this.eventsApi.list().subscribe({
+      next: (all) => {
+        const open = all.filter((event) => OPEN_EVENT_STATUSES.includes(event.status));
+        this.events.set(open);
+        const preferred = [
+          this.route.snapshot.queryParamMap.get('event'),
+          this.activeEvents.activeEvent()?.eventId,
+        ].find((id) => open.some((event) => event.id === id));
+        const eventId = preferred ?? open[0]?.id;
+        if (eventId) {
+          this.select(eventId);
+        } else {
+          this.state.set('no-events');
+        }
+      },
+      error: (error: unknown) => this.fail(error),
+    });
   }
 
   protected onEventChange(event: Event): void {
@@ -135,6 +141,15 @@ export class MyQrPage {
     this.registration.set(null);
     this.qrImage.set(null);
     this.errorMessage.set(null);
+
+    // If the stages cannot be read, the button stays on and the backend has the last word.
+    this.registrationClosed.set(null);
+    this.stagesLoading?.unsubscribe();
+    this.stagesLoading = this.eventsApi.stages(eventId).subscribe({
+      next: (stages) => this.registrationClosed.set(registrationClosedReason(stages, Date.now())),
+      error: () => this.registrationClosed.set(null),
+    });
+
     this.loading?.unsubscribe();
     this.loading = this.attendance.myRegistration(eventId).subscribe({
       next: (registration) => void this.show(registration),

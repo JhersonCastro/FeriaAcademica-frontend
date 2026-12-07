@@ -20,14 +20,47 @@ describe('notification rules (HU-022)', () => {
     });
   });
 
-  it('translates an approval with changes', () => {
+  it('translates a work sent back for correction', () => {
+    const view = describeNotification(
+      reviewed(
+        'Your work "Riego" was sent back for correction: apply the feedback and submit it again.',
+      ),
+    );
+    expect(view).toEqual({
+      title: 'Tu trabajo fue devuelto para corregir',
+      text: 'Tu trabajo "Riego" fue devuelto para corregir: aplica la retroalimentación y envíalo de nuevo.',
+    });
+  });
+
+  it('reads the old "approved with changes" notices as sent back', () => {
     const view = describeNotification(
       reviewed(
         'Your work "Riego" was approved with changes: apply the feedback and submit it again.',
       ),
     );
-    expect(view.title).toBe('Tu trabajo fue aprobado con cambios');
-    expect(view.text).toContain('aplica la retroalimentación');
+    expect(view.title).toBe('Tu trabajo fue devuelto para corregir');
+  });
+
+  it('tells the reviewer about a submitted work and a corrected version', () => {
+    const submitted = (message: string): NotificationDto => ({
+      ...reviewed(message),
+      type: 'WorkSubmitted',
+    });
+    expect(
+      describeNotification(submitted('The work "Riego" was submitted for your review.')),
+    ).toEqual({
+      title: 'Trabajo por revisar',
+      text: 'El trabajo "Riego" llegó a tu bandeja de revisión.',
+    });
+    expect(
+      describeNotification(
+        submitted('A corrected version of "Riego" was submitted for your review.'),
+      ),
+    ).toEqual({
+      title: 'Versión corregida por revisar',
+      text: 'Llegó la versión corregida de "Riego" a tu bandeja de revisión.',
+    });
+    expect(notificationLink(submitted('x'))).toEqual(['/reviews']);
   });
 
   it('translates a rejection', () => {

@@ -74,9 +74,43 @@ const TRANSLATIONS: ReadonlyArray<[pattern: string | RegExp, text: string]> = [
     'Solo una feria en configuración se puede publicar.',
   ],
   ['At least one stage must be active.', 'Programa al menos una etapa antes de publicar la feria.'],
+  // Required stages (asked of the backend in docs/pendiente-back-etapas-obligatorias.md).
+  [
+    /The event cannot be published without its required stages: [^.]*\./,
+    'Para publicar la feria, programa con fechas todas sus etapas obligatorias.',
+  ],
+  [
+    'A required stage cannot be removed from a published event.',
+    'Una feria publicada no puede quedarse sin una etapa obligatoria.',
+  ],
   [
     /An event in state \w+ cannot be closed\./,
     'Solo una feria publicada o en curso se puede cerrar.',
+  ],
+  // Cancel and archive (asked in docs/pendientes-back.md, point A6).
+  [
+    /An event in state \w+ cannot be cancelled\./,
+    'Solo una feria en configuración, publicada o en curso se puede cancelar.',
+  ],
+  ['A cancellation reason is required.', 'Escribe el motivo de la cancelación.'],
+  [
+    /The cancellation reason can have at most (\d+) characters\./,
+    'El motivo puede tener hasta $1 caracteres.',
+  ],
+  ['Only a closed event can be archived.', 'Solo una feria cerrada se puede archivar.'],
+  // What a fair that is not live refuses (point A1 of the same document).
+  [
+    /An event in state \w+ does not accept works\./,
+    'En su estado actual, esta feria no recibe trabajos ni cambios en ellos.',
+  ],
+  ['The reception stage has not started yet.', 'La recepción de trabajos todavía no ha abierto.'],
+  [
+    /An event in state \w+ does not accept reviews\./,
+    'En su estado actual, esta feria ya no admite revisiones.',
+  ],
+  [
+    /An event in state \w+ does not accept invitations\./,
+    'En su estado actual, esta feria ya no admite invitaciones.',
   ],
   [
     /The stages of an event in state \w+ cannot be rescheduled\./,
@@ -84,6 +118,13 @@ const TRANSLATIONS: ReadonlyArray<[pattern: string | RegExp, text: string]> = [
   ],
   [/The \w+ stage is disabled and cannot be scheduled\./, 'Esa etapa está desactivada.'],
   ['A stage must end after it starts.', 'La etapa debe terminar después de empezar.'],
+  [/The \w+ stage appears more than once\./, 'Una etapa aparece dos veces en los cambios.'],
+  // The rules between stages (`AcademicEvent.EnsureValidTimeline`), e.g. "Call.end must be on or
+  // before Admission.end." The screen already explains each broken rule under the timeline.
+  [
+    /\b\w+\.(?:start|end) must .*?\b\w+\.(?:start|end)\b[^.]*\./,
+    'La línea de tiempo tiene fechas que no cumplen las reglas de la feria. Corrige primero las etapas marcadas con conflicto.',
+  ],
   ['Capacity must be at least one.', 'El cupo debe ser de al menos 1.'],
   [
     /The capacity cannot be lower than the (\d+) people already registered\./,
@@ -120,6 +161,15 @@ const TRANSLATIONS: ReadonlyArray<[pattern: string | RegExp, text: string]> = [
   ['This person already entered.', 'Esta persona ya ingresó.'],
   ['Attendance registered.', 'Asistencia registrada.'],
   ['The event is full: there are no seats left.', 'Esta feria ya no tiene cupos disponibles.'],
+  [
+    'This event does not have a Registration stage, so attendees cannot register.',
+    'Esta feria no tiene la etapa «Inscripciones», así que no admite inscripciones de asistentes.',
+  ],
+  ['The Registration stage is over.', 'Las inscripciones de esta feria ya cerraron.'],
+  [
+    'A super admin cannot register as an attendee or get an attendance QR.',
+    'El súper admin no puede inscribirse como asistente ni tener QR de ingreso.',
+  ],
   // Works and reviews.
   ['Work not found.', 'No encontramos el trabajo.'],
   [
@@ -167,6 +217,22 @@ const TRANSLATIONS: ReadonlyArray<[pattern: string | RegExp, text: string]> = [
   [
     'Feedback is required unless the work is approved.',
     'La retroalimentación es obligatoria si el trabajo no se aprueba.',
+  ],
+  [
+    'The decision must be Approved, SendBack or Rejected.',
+    'Elige una decisión: aprobar, devolver para corregir o rechazar.',
+  ],
+  [
+    'Sending a work back requires observations.',
+    'Escribe la retroalimentación para devolver el trabajo.',
+  ],
+  [
+    'The reception stage is over, so the work can no longer be sent back for correction: approve or reject it.',
+    'La recepción de trabajos ya cerró: el trabajo ya no se puede devolver para corregir. Apruébalo o recházalo.',
+  ],
+  [
+    /An attempt can have at most (\d+) files or links\./,
+    'Cada intento admite como máximo $1 adjuntos (archivos o enlaces).',
   ],
   // Final version, event report and certificates (backend PR #11).
   [
@@ -233,15 +299,20 @@ const TRANSLATIONS: ReadonlyArray<[pattern: string | RegExp, text: string]> = [
   ],
   [
     'The evaluation can no longer be changed.',
-    'Las preguntas ya no se pueden cambiar: la feria se cerró y ya tiene respuestas.',
+    'Las preguntas ya no se pueden cambiar: ya tienen respuestas.',
   ],
   [
     'Only a coordinator or teacher of the event can manage its evaluation.',
     'Solo un coordinador o un profesor de la feria puede definir sus preguntas de evaluación.',
   ],
   [
-    'The event has not finished yet.',
-    'La feria todavía no se ha cerrado: podrás evaluar los trabajos cuando termine.',
+    'The evaluation stage is not open.',
+    'La etapa de evaluación no está abierta: solo se puede evaluar mientras dura.',
+  ],
+  // Old fairs without an Evaluation stage with dates are evaluated once they close.
+  [
+    'The evaluation opens when the event is closed.',
+    'La evaluación de esta feria se abre cuando la feria se cierra.',
   ],
   [
     'Only people who attended the event can evaluate its works.',

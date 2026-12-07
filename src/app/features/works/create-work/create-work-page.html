@@ -62,7 +62,23 @@
           </div>
         </div>
       }
-      @if (deadlinePassed()) {
+      @if (fairNotLive()) {
+        <div class="alert alert--warning" role="status">
+          <div class="alert__body">
+            <p class="alert__title">Esta feria no está recibiendo trabajos</p>
+            <p>Solo se pueden crear trabajos mientras la feria está publicada o en curso.</p>
+          </div>
+        </div>
+      } @else if (opensAt(); as opens) {
+        <div class="alert alert--info" role="status">
+          <div class="alert__body">
+            <p class="alert__title">La recepción de trabajos todavía no abre</p>
+            <p>
+              Podrás crear tu trabajo desde el {{ opens | date: "d 'de' MMMM 'de' y, h:mm a" }}.
+            </p>
+          </div>
+        </div>
+      } @else if (deadlinePassed()) {
         <div class="alert alert--warning" role="status">
           <div class="alert__body">
             <p class="alert__title">La convocatoria está cerrada</p>
