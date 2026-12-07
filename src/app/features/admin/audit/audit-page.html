@@ -1,0 +1,223 @@
+<nav class="breadcrumb" aria-label="Ruta">
+  <span>Administración</span>
+  <span aria-hidden="true">/</span>
+  <span aria-current="page">Auditoría</span>
+</nav>
+
+<header class="page-header">
+  <div class="page-header__text">
+    <h1 class="title-1">Auditoría</h1>
+    <p class="text-muted">Registro de acciones · Solo lectura · Hora de Colombia</p>
+  </div>
+</header>
+
+<section class="card" aria-labelledby="audit-filters-title">
+  <h2 class="title-2" id="audit-filters-title">Filtros</h2>
+
+  <form class="audit-filters" (submit)="$event.preventDefault(); apply()" novalidate>
+    <div class="field">
+      <label class="field__label" for="audit-user">Usuario</label>
+      <div class="control">
+        <select class="control__input" id="audit-user" (change)="onField('userId', $event)">
+          <option value="" [selected]="draft().userId === ''">Todos</option>
+          @for (person of people(); track person.id) {
+            <option [value]="person.id" [selected]="draft().userId === person.id">
+              {{ person.fullName }}
+            </option>
+          }
+        </select>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="field__label" for="audit-resource">Recurso</label>
+      <div class="control">
+        <select class="control__input" id="audit-resource" (change)="onField('resource', $event)">
+          <option value="" [selected]="draft().resource === ''">Todos</option>
+          @for (resource of resources; track resource) {
+            <option [value]="resource" [selected]="draft().resource === resource">
+              {{ resource }}
+            </option>
+          }
+        </select>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="field__label" for="audit-method">Método</label>
+      <div class="control">
+        <select class="control__input" id="audit-method" (change)="onField('method', $event)">
+          <option value="" [selected]="draft().method === ''">Todos</option>
+          @for (method of methods; track method) {
+            <option [value]="method" [selected]="draft().method === method">{{ method }}</option>
+          }
+        </select>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="field__label" for="audit-from">Desde</label>
+      <div class="control" [class.control--error]="dateError()">
+        <input
+          class="control__input"
+          id="audit-from"
+          type="date"
+          [value]="draft().from"
+          [attr.max]="draft().to || null"
+          (input)="onField('from', $event)"
+        />
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="field__label" for="audit-to">Hasta</label>
+      <div class="control" [class.control--error]="dateError()">
+        <input
+          class="control__input"
+          id="audit-to"
+          type="date"
+          [value]="draft().to"
+          [attr.min]="draft().from || null"
+          (input)="onField('to', $event)"
+        />
+      </div>
+    </div>
+
+    @if (dateError(); as message) {
+      <p class="field__error audit-filters__error" role="alert">{{ message }}</p>
+    }
+
+    <div class="actions audit-filters__actions">
+      <button class="btn btn--primary" type="submit">Filtrar</button>
+      <button class="btn btn--secondary" type="button" (click)="clear()">Limpiar</button>
+    </div>
+  </form>
+</section>
+
+<section class="card" aria-labelledby="audit-list-title">
+  <h2 class="title-2" id="audit-list-title">Acciones registradas · {{ result()?.total ?? 0 }}</h2>
+
+  @if (errorMessage(); as message) {
+    <div class="alert alert--danger" role="alert">
+      <div class="alert__body">
+        <p class="alert__title">No pudimos cargar el registro</p>
+        <p>{{ message }}</p>
+      </div>
+    </div>
+  }
+
+  @if (loading() && !result()) {
+    <p class="text-muted" role="status">Cargando el registro…</p>
+  } @else if (result(); as list) {
+    @if (list.items.length) {
+      <div class="table-wrap" [class.is-loading]="loading()" [attr.aria-busy]="loading()">
+        <table class="table table--stack">
+          <thead>
+            <tr>
+              <th scope="col">Fecha</th>
+              <th scope="col">Usuario</th>
+              <th scope="col">Método</th>
+              <th scope="col">Ruta</th>
+              <th scope="col">Recurso</th>
+              <th scope="col">Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of list.items; track item.id) {
+              @let status = statusView(item.statusCode);
+              <tr>
+                <td class="nowrap">{{ formatDate(item.at) }}</td>
+                <td data-label="Usuario" [class.text-muted]="!item.userId">
+                  {{ userLabel(item) }}
+                </td>
+                <td data-label="Método">
+                  <span
+                    class="chip"
+                    [class]="methodChip(item.method)"
+                    [attr.title]="methodMeaning(item.method)"
+                    >{{ item.method }}</span
+                  >
+                </td>
+                <td data-label="Ruta">
+                  <span class="route">{{ routeLabel(item.route) }}</span>
+                  @if (item.resourceId; as resourceId) {
+                    <span class="table__secondary" [attr.title]="resourceId"
+                      >id {{ shortId(resourceId) }}</span
+                    >
+                  }
+                </td>
+                <td data-label="Recurso">{{ item.resource }}</td>
+                <td data-label="Estado">
+                  <span class="chip" [class]="status.chip">{{ status.label }}</span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pager">
+        <span>
+          {{ list.total }} registros · Página {{ page() }} de {{ pages() }} · {{ pageSize }} por
+          página
+        </span>
+        <nav class="pager__controls" aria-label="Páginas del registro">
+          <button
+            class="btn btn--secondary btn--sm pager__btn"
+            type="button"
+            aria-label="Página anterior"
+            [disabled]="page() <= 1 || loading()"
+            (click)="goToPage(page() - 1)"
+          >
+            ‹
+          </button>
+          @for (item of pageButtons(); track $index) {
+            @if (item === '…') {
+              <span class="pager__gap" aria-hidden="true">…</span>
+            } @else {
+              <button
+                class="btn btn--sm pager__btn"
+                type="button"
+                [class.btn--primary]="item === page()"
+                [class.btn--secondary]="item !== page()"
+                [attr.aria-current]="item === page() ? 'page' : null"
+                [attr.aria-label]="'Página ' + item"
+                [disabled]="loading()"
+                (click)="goToPage(+item)"
+              >
+                {{ item }}
+              </button>
+            }
+          }
+          <button
+            class="btn btn--secondary btn--sm pager__btn"
+            type="button"
+            aria-label="Página siguiente"
+            [disabled]="page() >= pages() || loading()"
+            (click)="goToPage(page() + 1)"
+          >
+            ›
+          </button>
+        </nav>
+      </div>
+    } @else {
+      <div class="state">
+        <span class="diamond" aria-hidden="true"></span>
+        <p>
+          {{
+            filtered()
+              ? 'No hay acciones registradas con esos filtros.'
+              : 'Todavía no hay acciones registradas.'
+          }}
+        </p>
+      </div>
+    }
+  }
+</section>
+
+<div class="alert alert--info" role="note">
+  <div class="alert__body">
+    <p class="alert__title">Registro de solo lectura</p>
+    <p>No se guardan cuerpos, correos ni contraseñas. Las lecturas (GET) no se registran.</p>
+  </div>
+</div>

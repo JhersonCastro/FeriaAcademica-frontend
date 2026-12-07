@@ -100,6 +100,13 @@ export function formatLongStageDate(iso: string): string {
   return `${formatLongDay(iso)}, ${clock(iso)}`;
 }
 
+/** `7 dic 2026, 10:16`: day and 24-hour clock in Colombia's time zone, for lists with many rows. */
+export function formatStageDateTime24(iso: string): string {
+  const { date, time } = isoToZone(iso);
+  const [year, month, day] = date.split('-').map(Number);
+  return `${day} ${MONTHS[month - 1]} ${year}, ${time}`;
+}
+
 /** `20/11/2026 · 11:59 p. m.` */
 export function formatStageDateNumeric(iso: string): string {
   const [year, month, day] = isoToZone(iso).date.split('-');

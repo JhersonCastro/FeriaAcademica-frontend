@@ -214,6 +214,12 @@ export const routes: Routes = [
         ],
       },
       {
+        path: 'admin/audit',
+        title: 'Auditoría',
+        canActivate: [superAdminGuard],
+        loadComponent: () => import('./features/admin/audit/audit-page').then((m) => m.AuditPage),
+      },
+      {
         path: 'admin/events',
         canActivate: [coordinatorGuard],
         children: [
